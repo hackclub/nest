@@ -127,16 +127,45 @@
 								{/snippet}
 							</NavigationMenu.Link>
 						</NavigationMenu.Item>
+						<NavigationMenu.Item>
+							<NavigationMenu.Link>
+								{#snippet child()}
+									<a
+										href={resolve('/(authed)/admin/lifecycle')}
+										class={navigationMenuTriggerStyle()}>Lifecycle</a
+									>
+								{/snippet}
+							</NavigationMenu.Link>
+						</NavigationMenu.Item>
+						<NavigationMenu.Item>
+							<NavigationMenu.Link>
+								{#snippet child()}
+									<a href={resolve('/(authed)/admin/usage')} class={navigationMenuTriggerStyle()}
+										>Usage</a
+									>
+								{/snippet}
+							</NavigationMenu.Link>
+						</NavigationMenu.Item>
+						<NavigationMenu.Item>
+							<NavigationMenu.Link>
+								{#snippet child()}
+									<a
+										href={resolve('/(authed)/admin/projects')}
+										class={navigationMenuTriggerStyle()}>Projects</a
+									>
+								{/snippet}
+							</NavigationMenu.Link>
+						</NavigationMenu.Item>
+						<NavigationMenu.Item>
+							<NavigationMenu.Link>
+								{#snippet child()}
+									<a href={resolve('/(authed)/admin/health')} class={navigationMenuTriggerStyle()}
+										>Health</a
+									>
+								{/snippet}
+							</NavigationMenu.Link>
+						</NavigationMenu.Item>
 					{/if}
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a href={resolve('/(authed)/admin/projects')} class={navigationMenuTriggerStyle()}
-									>Projects</a
-								>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
 					<NavigationMenu.Item>
 						<NavigationMenu.Link>
 							{#snippet child()}

@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 import { sentrySvelteKit } from '@sentry/sveltekit/vite';
 
 export default defineConfig({
+	ssr: { noExternal: ['layerchart', /^@layerstack\//] },
 	plugins: [
 		sentrySvelteKit({
 			org: 'hack-club',
@@ -20,7 +21,8 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true,
 				experimental: { async: true }
 			},
-			adapter: adapter(),
+			// bun's default of 10s drops pages whose server load is slow
+			adapter: adapter({ serverOptions: { idleTimeout: 35 } }),
 			experimental: {
 				remoteFunctions: true
 			}

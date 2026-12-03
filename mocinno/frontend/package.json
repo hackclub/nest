@@ -36,6 +36,7 @@
 		"formsnap": "^2.1.0",
 		"sass-embedded": "^1.108.0",
 		"shadcn-svelte": "^1.8.0",
+		"layerchart": "^2.13.0",
 		"superjson": "catalog:",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",

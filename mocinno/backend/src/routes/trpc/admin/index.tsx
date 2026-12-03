@@ -24,9 +24,18 @@ import type { NodeLXCDelete, NodeLXCPost, NodeLXCStatusStop } from '@/types';
 import transporter from '@/mail';
 import { getUnifiedStats } from '@/unified';
 import { getEngagementStats } from '@/engagement';
+import { getLifecycleLists } from '@/lifecycle';
+import { LIFECYCLE_EMAIL_KINDS } from '@/lifecycle-lists';
+import {
+	getLifecycleEmailJob,
+	sendLifecycleTestEmail,
+	startLifecycleEmails
+} from '@/lifecycle-mail';
+import { getContainerUsage } from '@/container-usage';
 import { render } from 'react-email';
 import ApprovedEmail from '@email/approved';
 import RejectedEmail from '@email/rejected';
+import { applicationReviewSchema } from '@/application-review';
 const { randomBytes } = await import('node:crypto');
 
 let nodeStats:
@@ -419,6 +428,31 @@ const adminRouter = router({
 	getEngagementStats: viewerProcedure.query(async () => {
 		return getEngagementStats();
 	}),
+	getContainerUsage: adminProcedure.query(async () => {
+		return getContainerUsage();
+	}),
+	getLifecycleLists: adminProcedure.query(async () => {
+		return getLifecycleLists();
+	}),
+	getLifecycleEmailStatus: adminProcedure.query(() => getLifecycleEmailJob()),
+	sendLifecycleEmails: adminProcedure
+		.input(z.object({ kind: z.enum(LIFECYCLE_EMAIL_KINDS) }))
+		.mutation(async ({ ctx, input }) => {
+			return startLifecycleEmails(input.kind, ctx.user.email);
+		}),
+	sendLifecycleTestEmail: adminProcedure
+		.input(z.object({ kind: z.enum(LIFECYCLE_EMAIL_KINDS) }))
+		.mutation(async ({ ctx, input }) => {
+			try {
+				await sendLifecycleTestEmail(input.kind, ctx.user.email);
+				return { success: true, message: `Test email sent to ${ctx.user.email}` };
+			} catch (err) {
+				return {
+					success: false,
+					message: `Failed to send test email: ${err instanceof Error ? err.message : String(err)}`
+				};
+			}
+		}),
 	getProjectStats: viewerProcedure.query(async () => {
 		const [projectRows, containerRows] = await Promise.all([
 			db
@@ -465,7 +499,7 @@ const adminRouter = router({
 			topHosts
 		};
 	}),
-	getProjects: viewerProcedure
+	getProjects: adminProcedure
 		.input(
 			z.object({
 				query: z.string().optional(),
@@ -599,12 +633,7 @@ const adminRouter = router({
 			}
 		}),
 	processApplication: adminProcedure
-		.input(
-			z.object({
-				id: z.int(),
-				action: z.enum(['approve', 'reject'])
-			})
-		)
+		.input(applicationReviewSchema)
 		.mutation(async ({ ctx, input }) => {
 			const application = await db.query.applicationsTable.findFirst({
 				where: {
@@ -742,14 +771,21 @@ const adminRouter = router({
 				case 'reject': {
 					await db
 						.update(schema.applicationsTable)
-						.set({ status: 'rejected', reviewed_by: ctx.user.id, reviewed_at: new Date() })
+						.set({
+							status: 'rejected',
+							reviewed_by: ctx.user.id,
+							reviewed_at: new Date(),
+							rejection_reason: input.reason
+						})
 						.where(eq(schema.applicationsTable.id, application.id));
 
 					await transporter.sendMail({
 						from: SMTP_FROM,
 						to: application.user?.email ?? application.email!,
 						subject: 'Nest account rejected',
-						html: await render(<RejectedEmail username={application.username} />)
+						html: await render(
+							<RejectedEmail username={application.username} reason={input.reason} />
+						)
 					});
 
 					return { success: true, message: 'Application rejected' };
