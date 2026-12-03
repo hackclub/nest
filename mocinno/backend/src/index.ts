@@ -4,6 +4,7 @@ import { route } from './middleware';
 import '@/proxy/index.ts';
 import routes from '@/routes';
 import { mount } from 'hono/mount';
+import { websocket } from '@hono/bun';
 import { logger } from 'hono/logger';
 import { syncAllContainerNetworks } from '@/network';
 import { serverClient } from '@/modules/auth/client';
@@ -47,6 +48,7 @@ export default {
 		// @ts-expect-error I don't even know why there's a constructor issue
 		return app.fetch(new Request(url, req));
 	},
+	websocket,
 	port: env.MOCINNO_PORT,
 	maxRequestBodySize: env.MOCINNO_MAX_BODY_REQUEST_SIZE,
 	hostname: env.MOCINNO_HOSTNAME,

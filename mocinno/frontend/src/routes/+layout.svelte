@@ -14,10 +14,19 @@
 		if (!document.startViewTransition) return;
 
 		return new Promise((resolve) => {
-			document.startViewTransition(async () => {
+			try {
+				document.startViewTransition(async () => {
+					resolve();
+					await navigation.complete;
+				});
+			} catch (e) {
+				if (e instanceof Error && e.name === 'AbortError') {
+					// Ignore AbortError
+				} else {
+					throw e;
+				}
 				resolve();
-				await navigation.complete;
-			});
+			}
 		});
 	});
 

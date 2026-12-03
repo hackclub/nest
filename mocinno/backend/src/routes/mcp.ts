@@ -46,6 +46,7 @@ const handler = createMcpHandler(() => {
 			content: [{ type: 'text', text: JSON.stringify(ctx.http?.authInfo?.extra?.user) }]
 		})
 	);
+
 	return server;
 });
 
