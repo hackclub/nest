@@ -340,7 +340,7 @@ const adminRouter = router({
 						},
 						{
 							user: {
-								id: {
+								email: {
 									ilike: queryLike
 								}
 							}
