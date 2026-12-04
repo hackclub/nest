@@ -1,9 +1,8 @@
 import { eq, gte, isNotNull, lt, sql } from 'drizzle-orm';
 
 import { db, schema } from '@/db';
-import { pveFetch } from '@/pve-utils';
+import { getAllClusterResources } from '@/pve-utils';
 import { localDay } from '@/ssh-activity';
-import type { ClusterResources } from '@/types/pve';
 
 const DAY = 24 * 60 * 60 * 1000;
 const WINDOW_DAYS = 30;
@@ -23,11 +22,12 @@ function counterDelta(current: number, previous: number | null) {
 
 async function collectUsage(now: Date) {
 	const [resources, containers] = await Promise.all([
-		pveFetch<{ data: ClusterResources }>('/cluster/resources?type=vm'),
+		getAllClusterResources(),
 		db
 			.select({
 				id: schema.containersTable.id,
 				vmid: schema.containersTable.vmid,
+				node: schema.containersTable.node,
 				netin: latest.netin,
 				netout: latest.netout
 			})
@@ -36,15 +36,17 @@ async function collectUsage(now: Date) {
 			.where(isNotNull(schema.containersTable.vmid))
 	]);
 
-	const byVmid = new Map(
-		resources.data.filter((r) => r.type === 'lxc').map((resource) => [resource.vmid, resource])
+	const byNodeVmid = new Map(
+		resources
+			.filter((r) => r.type === 'lxc')
+			.map((resource) => [`${resource.node}/${resource.vmid}`, resource])
 	);
 	const day = localDay(now);
 	const latestRows: (typeof latest.$inferInsert)[] = [];
 	const dailyRows: (typeof daily.$inferInsert)[] = [];
 
 	for (const container of containers) {
-		const r = byVmid.get(container.vmid!);
+		const r = byNodeVmid.get(`${container.node}/${container.vmid}`);
 		if (!r || (r.status !== 'running' && r.status !== 'stopped')) continue;
 
 		const cpu = r.cpu ?? 0;
