@@ -17,6 +17,8 @@ import * as files from './files';
 import * as db from './db-helpers';
 import { formatUptime } from './utils';
 
+const PVE_TIMEOUT_MS = 15_000;
+
 function pveEndpoint(node: string | null | undefined) {
 	const server = files.CONFIG.servers.find((s) => s.node === node);
 	return server?.pve ?? { url: process.env.PVE_URL, token: process.env.PVE_TOKEN };
@@ -39,7 +41,8 @@ export async function pveFetch<T>(
 		},
 		tls: {
 			rejectUnauthorized: false
-		}
+		},
+		signal: AbortSignal.timeout(PVE_TIMEOUT_MS)
 	};
 
 	if (body) {
@@ -219,12 +222,18 @@ export async function getNodeStats(node: string) {
 export async function getNextNode() {
 	const config = files.CONFIG;
 
-	const percentsAllocated = await Promise.all(
+	const results = await Promise.allSettled(
 		Object.entries(config.servers).map(async ([, { node, maxServers }]) => {
 			const { data } = await pveFetch<{ data: NodeLXC }>(`/nodes/${node}/lxc`);
 			return { node, percent: data.length / maxServers };
 		})
 	);
+
+	const percentsAllocated = results.flatMap((r) => {
+		if (r.status === 'fulfilled') return [r.value];
+		console.error('Skipping unreachable node for placement:', r.reason);
+		return [];
+	});
 
 	if (percentsAllocated.length === 0) return null;
 
