@@ -34,6 +34,7 @@ import {
 import { getContainerUsage } from '@/container-usage';
 import { render } from 'react-email';
 import ApprovedEmail from '@email/approved';
+import ApprovedShardEmail from '@email/approved-shard';
 import RejectedEmail from '@email/rejected';
 import { applicationReviewSchema } from '@/application-review';
 import { scheduleSatelliteSync } from '@/satellite-sync';
@@ -742,11 +743,21 @@ const adminRouter = router({
 								to: application.user?.email ?? application.email!, // This situation might happen in-between migrations but not in the near future
 								subject: 'Nest account approved!',
 								html: await render(
-									<ApprovedEmail
-										username={application.username}
-										domain={APP_DOMAIN || 'hackclub.app'}
-										url={APP_DOMAIN || 'https://dashboard.hackclub.app'}
-									/>
+									serverConfig.shard ? (
+										<ApprovedShardEmail
+											username={application.username}
+											shard={serverConfig.shard}
+											region={serverConfig.location}
+											domain={APP_DOMAIN || 'hackclub.app'}
+											url={APP_DOMAIN || 'https://dashboard.hackclub.app'}
+										/>
+									) : (
+										<ApprovedEmail
+											username={application.username}
+											domain={APP_DOMAIN || 'hackclub.app'}
+											url={APP_DOMAIN || 'https://dashboard.hackclub.app'}
+										/>
+									)
 								)
 							});
 						})
