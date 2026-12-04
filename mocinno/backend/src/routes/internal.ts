@@ -8,6 +8,7 @@ import {
 } from '@/pve-utils';
 import * as db from '@/db-helpers';
 import * as files from '@/files';
+import { SHARDS, userHostnames } from '@/utils';
 import type { NodeLXCStatusStart } from '@/types/pve';
 
 const app = route.createApp();
@@ -101,6 +102,7 @@ app.get('/tls-ask', async (c) => {
 
 	if (domain.endsWith('.hackclub.app')) {
 		const parts = domain.replace('.hackclub.app', '').split('.');
+		if (parts.length > 1 && SHARDS.includes(parts[parts.length - 1]!)) parts.pop();
 		const username = parts[parts.length - 1];
 
 		if (!username) {
@@ -117,7 +119,7 @@ app.get('/tls-ask', async (c) => {
 
 		const domainRow = await db.getDomainByName(domain);
 
-		if (domainRow || domain === `${username}.hackclub.app`) {
+		if (domainRow || userHostnames(username).includes(domain)) {
 			return c.text('OK');
 		}
 

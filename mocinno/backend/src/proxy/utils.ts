@@ -1,5 +1,33 @@
 import * as env from '@/env';
 import * as db from '@/db-helpers';
+import { SHARDS } from '@/utils';
+
+const shardZones = new Set(SHARDS.map((s) => `${s}.hackclub.app`));
+const lastCookieWarning = new Map<string, number>();
+
+export function scopeSetCookies(headers: Headers, host: string) {
+	const cookies = headers.getSetCookie();
+	if (cookies.length === 0) return;
+
+	headers.delete('set-cookie');
+	for (const cookie of cookies) {
+		const domainAttr = /;\s*domain\s*=\s*\.?([^;]*)/i.exec(cookie);
+		const zone = domainAttr?.[1]?.trim().toLowerCase();
+
+		if (!domainAttr || !zone || !shardZones.has(zone)) {
+			headers.append('set-cookie', cookie);
+			continue;
+		}
+
+		headers.append('set-cookie', cookie.replace(domainAttr[0], ''));
+
+		const now = Date.now();
+		if (now - (lastCookieWarning.get(host) ?? 0) > 60 * 60 * 1000) {
+			lastCookieWarning.set(host, now);
+			console.warn(`[cookie-scope] ${host} tried to set a cookie on ${zone}, stripped Domain`);
+		}
+	}
+}
 
 export async function buildServerNames() {
 	const certs = await db.getAllCertificates();
@@ -48,6 +76,7 @@ export async function proxyRequest(req: Request, target: string) {
 		resHeaders.delete('transfer-encoding');
 		resHeaders.delete('connection');
 		resHeaders.delete('keep-alive');
+		scopeSetCookies(resHeaders, url.hostname);
 
 		return new Response(proxyRes.body, {
 			status: proxyRes.status,
