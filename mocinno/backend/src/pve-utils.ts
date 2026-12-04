@@ -2,7 +2,6 @@ import {
 	type Backup,
 	type ClusterResources,
 	type BackupAttrs,
-	type NodeLXC,
 	type NodeLXCConfig,
 	type NodeLXCInterfaces,
 	type NodeLXCStatusCurrent,
@@ -17,7 +16,7 @@ import * as files from './files';
 import * as db from './db-helpers';
 import { formatUptime } from './utils';
 
-const PVE_TIMEOUT_MS = 15_000;
+const PVE_TIMEOUT_MS = 60_000;
 
 function pveEndpoint(node: string | null | undefined) {
 	const server = files.CONFIG.servers.find((s) => s.node === node);
@@ -169,6 +168,10 @@ export async function getAllClusterResources() {
 	});
 }
 
+function countNodeContainers(resources: ClusterResources, node: string) {
+	return resources.filter((r) => r.type === 'lxc' && r.node === node).length;
+}
+
 export async function waitForTask(node: string | null, upid: string, timeoutMs = 30000) {
 	if (!node) return;
 	const start = Date.now();
@@ -189,9 +192,9 @@ export async function waitForTask(node: string | null, upid: string, timeoutMs =
 
 export async function getNodeStats(node: string) {
 	try {
-		const [status, containers, rootfs] = await Promise.all([
+		const [status, resources, rootfs] = await Promise.all([
 			pveFetch<{ data: NodeStatus }>(`/nodes/${node}/status`),
-			pveFetch<{ data: NodeLXC }>(`/nodes/${node}/lxc`),
+			pveFetch<{ data: ClusterResources }>('/cluster/resources?type=vm', 'GET', null, node),
 			pveFetch<{ data: NodeStorageStatus }>(
 				`/nodes/${node}/storage/${env.ROOTFS.split(':')[0]}/status`
 			)
@@ -205,7 +208,7 @@ export async function getNodeStats(node: string) {
 			rootfs_used_gb: (rootfs.data.used / 1024 ** 3).toFixed(2),
 			rootfs_total_gb: (rootfs.data.total / 1024 ** 3).toFixed(2),
 			rootfs_percent: ((rootfs.data.used / rootfs.data.total) * 100).toFixed(2),
-			container_count: containers.data.length,
+			container_count: countNodeContainers(resources.data, node),
 			load_avg: status.data.loadavg.join(' / '),
 			core_count: status.data.cpuinfo.cpus,
 			uptime: formatUptime(status.data.uptime)
@@ -222,10 +225,31 @@ export async function getNodeStats(node: string) {
 export async function getNextNode() {
 	const config = files.CONFIG;
 
+	const resourcesPerEndpoint = new Map<string | undefined, Promise<ClusterResources>>();
+	const resourcesFor = (server: (typeof config.servers)[number]) => {
+		let resources = resourcesPerEndpoint.get(server.pve?.url);
+		if (!resources) {
+			resources = pveFetch<{ data: ClusterResources }>(
+				'/cluster/resources?type=vm',
+				'GET',
+				null,
+				server.node
+			).then((r) => r.data);
+			resourcesPerEndpoint.set(server.pve?.url, resources);
+		}
+		return resources;
+	};
+
 	const results = await Promise.allSettled(
-		Object.entries(config.servers).map(async ([, { node, maxServers }]) => {
-			const { data } = await pveFetch<{ data: NodeLXC }>(`/nodes/${node}/lxc`);
-			return { node, percent: data.length / maxServers };
+		config.servers.map(async (server) => {
+			const [, resources] = await Promise.all([
+				pveFetch<{ data: NodeStatus }>(`/nodes/${server.node}/status`),
+				resourcesFor(server)
+			]);
+			return {
+				node: server.node,
+				percent: countNodeContainers(resources, server.node) / server.maxServers
+			};
 		})
 	);
 
