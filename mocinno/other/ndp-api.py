@@ -12,14 +12,10 @@ API_KEY = os.environ.get("NDP_API_KEY", "")
 RESERVED_CPUS = 4
 
 
-def pin_cpuset(vmid):
-    ncpus = os.cpu_count()
-    if not ncpus or ncpus <= RESERVED_CPUS:
-        return
-
-    cpuset = f"{RESERVED_CPUS}-{ncpus - 1}"
-    line = f"lxc.cgroup2.cpuset.cpus: {cpuset}"
-
+def set_raw_lxc(vmid, key, value):
+    # raw lxc.* keys can't be set via the api with a token, so write the conf directly.
+    # must stay above the first [snapshot] section or it applies to the snapshot instead
+    line = f"{key}: {value}"
     conf_path = f"/etc/pve/lxc/{vmid}.conf"
     try:
         with open(conf_path) as f:
@@ -28,7 +24,7 @@ def pin_cpuset(vmid):
         out = []
         inserted = False
         for l in lines:
-            if l.startswith("lxc.cgroup2.cpuset.cpus:"):
+            if l.startswith(f"{key}:"):
                 continue
             if l.startswith("[") and not inserted:
                 out.append(line)
@@ -42,15 +38,35 @@ def pin_cpuset(vmid):
     except Exception:
         pass
 
-    for path in (
-        f"/sys/fs/cgroup/lxc/{vmid}/cpuset.cpus",
-        f"/sys/fs/cgroup/lxc/{vmid}/ns/cpuset.cpus",
-    ):
+
+def write_cgroup(paths, value):
+    for path in paths:
         try:
             with open(path, "w") as f:
-                f.write(cpuset)
+                f.write(value)
         except Exception:
             pass
+
+
+def pin_cpuset(vmid):
+    ncpus = os.cpu_count()
+    if not ncpus or ncpus <= RESERVED_CPUS:
+        return
+
+    cpuset = f"{RESERVED_CPUS}-{ncpus - 1}"
+    set_raw_lxc(vmid, "lxc.cgroup2.cpuset.cpus", cpuset)
+    write_cgroup(
+        (
+            f"/sys/fs/cgroup/lxc/{vmid}/cpuset.cpus",
+            f"/sys/fs/cgroup/lxc/{vmid}/ns/cpuset.cpus",
+        ),
+        cpuset,
+    )
+
+
+def uncap_memory_high(vmid):
+    set_raw_lxc(vmid, "lxc.cgroup2.memory.high", "max")
+    write_cgroup((f"/sys/fs/cgroup/lxc/{vmid}/memory.high",), "max")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -72,6 +88,7 @@ class Handler(BaseHTTPRequestHandler):
         vmid = m.group(1)
 
         pin_cpuset(vmid)
+        uncap_memory_high(vmid)
 
         try:
             cfg = subprocess.check_output(

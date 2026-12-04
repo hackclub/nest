@@ -499,7 +499,7 @@ const adminRouter = router({
 			topHosts
 		};
 	}),
-	getProjects: viewerProcedure
+	getProjects: adminProcedure
 		.input(
 			z.object({
 				query: z.string().optional(),
