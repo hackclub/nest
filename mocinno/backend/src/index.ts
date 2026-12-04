@@ -2,15 +2,22 @@ import * as env from './env';
 import { route } from './middleware';
 
 import '@/proxy/index.ts';
-import routes from '@/routes';
 import { syncAllContainerNetworks } from '@/network';
+import { scheduleSatelliteSync } from '@/satellite-sync';
 
 const app = route.createApp();
 
-app.route('', routes);
+if (env.NEST_ROLE === 'main') {
+	app.route('', (await import('@/routes')).default);
 
-// Bring container networking in line with the node config (gateways, ipv6 prefix)
-syncAllContainerNetworks().catch((err) => console.error('[network] Startup sync crashed:', err));
+	// Bring container networking in line with the node config (gateways, ipv6 prefix)
+	syncAllContainerNetworks().catch((err) => console.error('[network] Startup sync crashed:', err));
+
+	scheduleSatelliteSync();
+	Bun.cron('*/5 * * * *', scheduleSatelliteSync);
+} else {
+	app.route('/api/internal', (await import('@/routes/internal')).default);
+}
 
 process.on('uncaughtException', (error) => {
 	console.error(error);

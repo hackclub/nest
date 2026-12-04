@@ -36,6 +36,7 @@ import { render } from 'react-email';
 import ApprovedEmail from '@email/approved';
 import RejectedEmail from '@email/rejected';
 import { applicationReviewSchema } from '@/application-review';
+import { scheduleSatelliteSync } from '@/satellite-sync';
 const { randomBytes } = await import('node:crypto');
 
 let nodeStats:
@@ -109,6 +110,7 @@ async function runMassMigration(
 				.update(schema.containersTable)
 				.set({ node: job.to })
 				.where(eq(schema.containersTable.id, container.id));
+			scheduleSatelliteSync();
 
 			// Gateways and ipv6 prefix differ per node
 			await syncContainerNetwork({ ...container, vmid, node: job.to });
@@ -733,6 +735,7 @@ const adminRouter = router({
 								.update(schema.containersTable)
 								.set({ vmid })
 								.where(eq(schema.containersTable.id, container.id));
+							scheduleSatelliteSync();
 
 							await transporter.sendMail({
 								from: SMTP_FROM,

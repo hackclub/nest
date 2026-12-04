@@ -9,6 +9,9 @@ import {
 import * as db from '@/db-helpers';
 import * as files from '@/files';
 import { SHARDS, userHostnames } from '@/utils';
+import { NEST_ROLE, SATELLITE_SYNC_TOKEN } from '@/env';
+import { applySatelliteSync, syncPayloadSchema } from '@/satellite-sync';
+import { timingSafeEqual } from 'node:crypto';
 import type { NodeLXCStatusStart } from '@/types/pve';
 
 const app = route.createApp();
@@ -135,6 +138,22 @@ app.get('/tls-ask', async (c) => {
 
 	c.status(404);
 	return c.text('Not found');
+});
+
+app.post('/sync', async (c) => {
+	if (NEST_ROLE !== 'satellite') return c.json({ success: false }, 404);
+
+	const given = Buffer.from(c.req.header('Authorization') ?? '');
+	const expected = Buffer.from(`Bearer ${SATELLITE_SYNC_TOKEN}`);
+	if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+		return c.json({ error: 'Forbidden.', success: false }, 403);
+	}
+
+	const payload = syncPayloadSchema.safeParse(await c.req.json().catch(() => null));
+	if (!payload.success) return c.json({ success: false }, 400);
+
+	await applySatelliteSync(payload.data);
+	return c.json({ success: true });
 });
 
 // wtf is this route used for
