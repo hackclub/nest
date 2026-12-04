@@ -4,6 +4,8 @@ import { z } from 'zod';
 
 import { db, schema } from '@/db';
 import { CONFIG } from '@/files';
+import { pveFetch } from '@/pve-utils';
+import type { NodeLXC } from '@/types/pve';
 
 const SYNC_TIMEOUT_MS = 10_000;
 
@@ -28,7 +30,8 @@ export const syncPayloadSchema = z.object({
 			domain: z.string(),
 			proxy: z.int()
 		})
-	)
+	),
+	confirmed_empty: z.boolean().optional()
 });
 
 type SyncPayload = z.infer<typeof syncPayloadSchema>;
@@ -86,7 +89,16 @@ async function buildPayload(nodes: string[]): Promise<SyncPayload> {
 						)
 					);
 
-	return { containers: containerRows, domains: domainRows };
+	if (containerRows.length > 0) return { containers: containerRows, domains: domainRows };
+
+	const lxcs = await Promise.all(
+		nodes.map((node) => pveFetch<{ data: NodeLXC }>(`/nodes/${node}/lxc`))
+	);
+	return {
+		containers: [],
+		domains: [],
+		confirmed_empty: lxcs.every(({ data }) => data.length === 0)
+	};
 }
 
 async function syncSatellites() {
@@ -135,11 +147,22 @@ export function scheduleSatelliteSync() {
 	});
 }
 
+export class UnconfirmedEmptySyncError extends Error {}
+
 export async function applySatelliteSync(payload: SyncPayload) {
 	const containerIds = payload.containers.map((c) => c.id);
 	const domainIds = payload.domains.map((d) => d.id);
 
 	await db.transaction(async (tx) => {
+		if (containerIds.length === 0 && !payload.confirmed_empty) {
+			const [existing] = await tx.select({ id: containers.id }).from(containers).limit(1);
+			if (existing) {
+				throw new UnconfirmedEmptySyncError(
+					'Refusing an empty snapshot that main did not confirm against PVE'
+				);
+			}
+		}
+
 		await tx
 			.delete(domains)
 			.where(domainIds.length > 0 ? notInArray(domains.id, domainIds) : undefined);

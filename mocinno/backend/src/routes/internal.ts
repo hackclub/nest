@@ -14,7 +14,8 @@ import {
 	applySatelliteSync,
 	bearerMatches,
 	satelliteNodesForAuth,
-	syncPayloadSchema
+	syncPayloadSchema,
+	UnconfirmedEmptySyncError
 } from '@/satellite-sync';
 import { recordSshFailure, recordSshLogin, sshEventSchema } from '@/ssh-activity';
 import type { NodeLXCStatusStart } from '@/types/pve';
@@ -155,7 +156,13 @@ app.post('/sync', async (c) => {
 	const payload = syncPayloadSchema.safeParse(await c.req.json().catch(() => null));
 	if (!payload.success) return c.json({ success: false }, 400);
 
-	await applySatelliteSync(payload.data);
+	try {
+		await applySatelliteSync(payload.data);
+	} catch (err) {
+		if (!(err instanceof UnconfirmedEmptySyncError)) throw err;
+		console.error('[satellite-sync]', err.message);
+		return c.json({ error: err.message, success: false }, 409);
+	}
 	return c.json({ success: true });
 });
 
