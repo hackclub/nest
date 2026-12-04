@@ -5,11 +5,13 @@ import { CONFIG } from '@/files';
 
 import * as dbHelpers from '@/db-helpers';
 
+const USERNAME_PATTERN = /^[a-z][a-z0-9_-]{1,30}[a-z0-9]$/;
+
 export async function checkUsername(username: string): Promise<{
 	allowed: boolean;
 	error?: 'reserved' | 'invalid' | 'taken';
 }> {
-	if (!username || !/^[a-z][a-z0-9_-]{1,30}[a-z0-9]$/.test(username)) {
+	if (!username || !USERNAME_PATTERN.test(username)) {
 		return {
 			allowed: false,
 			error: 'invalid'
@@ -29,6 +31,18 @@ export async function checkUsername(username: string): Promise<{
 	};
 }
 
+export const SHARDS = CONFIG.servers.flatMap((s) => (s.shard ? [s.shard] : []));
+
+for (const shard of SHARDS) {
+	if (!/^[a-z0-9-]+$/.test(shard) || USERNAME_PATTERN.test(shard)) {
+		throw new Error(`Shard "${shard}" must be a DNS label that can never be a valid username`);
+	}
+}
+
+export function userHostnames(username: string) {
+	return [`${username}.hackclub.app`, ...SHARDS.map((s) => `${username}.${s}.hackclub.app`)];
+}
+
 export async function checkDNSVerification(domain: string, username: string) {
 	try {
 		const records = await resolve(domain, 'TXT');
@@ -43,8 +57,7 @@ export async function checkDNSVerification(domain: string, username: string) {
 	try {
 		const cnames = await resolve(domain, 'CNAME');
 		for (const cname of cnames) {
-			if (cname === `${username}.hackclub.app` || cname === `${username}.hackclub.app.`)
-				return true;
+			if (userHostnames(username).some((h) => cname === h || cname === `${h}.`)) return true;
 		}
 	} catch {
 		// Ignore
@@ -72,8 +85,7 @@ export function isFQDN(domain: string) {
 
 export function isWhitelisted(domain: string, username: string) {
 	return (
-		domain === `${username}.hackclub.app` ||
-		domain.endsWith(`.${username}.hackclub.app`) ||
+		userHostnames(username).some((h) => domain === h || domain.endsWith(`.${h}`)) ||
 		domain.endsWith(`.${username}.localhost`) ||
 		domain.endsWith(`${username}.localhost`)
 	);

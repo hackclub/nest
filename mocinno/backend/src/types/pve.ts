@@ -266,6 +266,7 @@ export type BackupAttrs = {
 export type ClusterResources = Array<{
 	type: string;
 	vmid: number;
+	node: string;
 	status: string;
 	cpu?: number;
 	maxcpu?: number;

@@ -1,5 +1,6 @@
 import {
 	type Backup,
+	type ClusterResources,
 	type BackupAttrs,
 	type NodeLXC,
 	type NodeLXCConfig,
@@ -13,24 +14,35 @@ import {
 
 import * as env from './env';
 import * as files from './files';
+import * as db from './db-helpers';
 import { formatUptime } from './utils';
+
+const PVE_TIMEOUT_MS = 15_000;
+
+function pveEndpoint(node: string | null | undefined) {
+	const server = files.CONFIG.servers.find((s) => s.node === node);
+	return server?.pve ?? { url: process.env.PVE_URL, token: process.env.PVE_TOKEN };
+}
 
 export async function pveFetch<T>(
 	path: string,
 	method = 'GET',
-	body: Record<string, string | number | boolean> | null = null
+	body: Record<string, string | number | boolean> | null = null,
+	node = /^\/nodes\/([^/?]+)/.exec(path)?.[1]
 ): Promise<T> {
-	const url = `${process.env.PVE_URL}${path}`;
+	const endpoint = pveEndpoint(node);
+	const url = `${endpoint.url}${path}`;
 	const options: RequestInit & { tls: { rejectUnauthorized: boolean } } = {
 		method,
 		headers: {
-			Authorization: `PVEAPIToken=${process.env.PVE_TOKEN}`,
+			Authorization: `PVEAPIToken=${endpoint.token}`,
 			'Content-Type': 'application/x-www-form-urlencoded',
 			Accept: 'application/json'
 		},
 		tls: {
 			rejectUnauthorized: false
-		}
+		},
+		signal: AbortSignal.timeout(PVE_TIMEOUT_MS)
 	};
 
 	if (body) {
@@ -130,9 +142,31 @@ export async function getContainerPending(ct: { node: string | null; vmid: numbe
 	}
 }
 
-export async function getNextVmid() {
-	const clusterNext: { data: number } = await pveFetch(`/cluster/nextid`);
+export async function getNextVmid(node: string) {
+	const clusterNext: { data: number } = await pveFetch(`/cluster/nextid`, 'GET', null, node);
+	if (await db.findContainerByVmid(clusterNext.data)) {
+		throw new Error(`vmid ${clusterNext.data} from ${node} is already in use on another node`);
+	}
 	return clusterNext.data;
+}
+
+export async function getAllClusterResources() {
+	const nodePerEndpoint = new Map<string | undefined, string>();
+	for (const s of files.CONFIG.servers) {
+		if (!nodePerEndpoint.has(s.pve?.url)) nodePerEndpoint.set(s.pve?.url, s.node);
+	}
+
+	const results = await Promise.allSettled(
+		[...nodePerEndpoint.values()].map((node) =>
+			pveFetch<{ data: ClusterResources }>('/cluster/resources?type=vm', 'GET', null, node)
+		)
+	);
+
+	return results.flatMap((r) => {
+		if (r.status === 'fulfilled') return r.value.data;
+		console.error('Failed to fetch cluster resources:', r.reason);
+		return [];
+	});
 }
 
 export async function waitForTask(node: string | null, upid: string, timeoutMs = 30000) {
@@ -188,12 +222,18 @@ export async function getNodeStats(node: string) {
 export async function getNextNode() {
 	const config = files.CONFIG;
 
-	const percentsAllocated = await Promise.all(
+	const results = await Promise.allSettled(
 		Object.entries(config.servers).map(async ([, { node, maxServers }]) => {
 			const { data } = await pveFetch<{ data: NodeLXC }>(`/nodes/${node}/lxc`);
 			return { node, percent: data.length / maxServers };
 		})
 	);
+
+	const percentsAllocated = results.flatMap((r) => {
+		if (r.status === 'fulfilled') return [r.value];
+		console.error('Skipping unreachable node for placement:', r.reason);
+		return [];
+	});
 
 	if (percentsAllocated.length === 0) return null;
 

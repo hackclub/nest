@@ -1,7 +1,7 @@
 import { getConnInfo } from 'hono/bun';
 import { ipRestriction } from 'hono/ip-restriction';
 import { createMiddleware, createFactory } from 'hono/factory';
-import { auth } from '@/modules/auth';
+import type { auth } from '@/modules/auth';
 
 export const localOnly = ipRestriction(
 	getConnInfo,
@@ -46,6 +46,7 @@ export const authMiddleware = createMiddleware<{
 	};
 }>(async (c, next) => {
 	try {
+		const { auth } = await import('@/modules/auth');
 		const session = await auth.api.getSession({ headers: c.req.raw.headers });
 		if (!session) {
 			c.set('user', null);
