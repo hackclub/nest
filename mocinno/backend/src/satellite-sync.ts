@@ -1,4 +1,5 @@
 import { inArray, notInArray, sql } from 'drizzle-orm';
+import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
 import { db, schema } from '@/db';
@@ -31,6 +32,27 @@ export const syncPayloadSchema = z.object({
 });
 
 type SyncPayload = z.infer<typeof syncPayloadSchema>;
+
+export function bearerMatches(header: string | undefined, token: string) {
+	const given = Buffer.from(header ?? '');
+	const expected = Buffer.from(`Bearer ${token}`);
+	return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+export function satelliteNodesForAuth(header: string | undefined) {
+	const nodesByToken = new Map<string, string[]>();
+	for (const server of CONFIG.servers) {
+		if (!server.satellite) continue;
+		const nodes = nodesByToken.get(server.satellite.token) ?? [];
+		nodes.push(server.node);
+		nodesByToken.set(server.satellite.token, nodes);
+	}
+
+	for (const [token, nodes] of nodesByToken) {
+		if (bearerMatches(header, token)) return nodes;
+	}
+	return null;
+}
 
 async function buildPayload(nodes: string[]): Promise<SyncPayload> {
 	const containerRows = await db

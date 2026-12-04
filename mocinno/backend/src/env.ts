@@ -28,6 +28,13 @@ export const SATELLITE_SYNC_TOKEN = (() => {
 	return process.env.SATELLITE_SYNC_TOKEN as string;
 })();
 
+export const MAIN_URL = (() => {
+	if (NEST_ROLE === 'satellite' && !isUndefinedOrEmpty(process.env.MAIN_URL, undefined)) {
+		throw new Error('MAIN_URL environment variable is required on satellites');
+	}
+	return process.env.MAIN_URL as string;
+})();
+
 export const MOCINNO_PORT = Number(isUndefinedOrEmpty<number>(process.env.MOCINNO_PORT, 3001));
 
 export const MOCINNO_MAX_BODY_REQUEST_SIZE = Number(
