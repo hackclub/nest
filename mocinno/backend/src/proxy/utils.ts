@@ -11,15 +11,17 @@ export function scopeSetCookies(headers: Headers, host: string) {
 
 	headers.delete('set-cookie');
 	for (const cookie of cookies) {
-		const domainAttr = /;\s*domain\s*=\s*\.?([^;]*)/i.exec(cookie);
-		const zone = domainAttr?.[1]?.trim().toLowerCase();
+		const domainAttrs = [...cookie.matchAll(/;\s*domain\s*=\s*\.?([^;]*)/gi)];
+		const zone = domainAttrs
+			.map((m) => m[1]?.trim().toLowerCase())
+			.find((z) => z && shardZones.has(z));
 
-		if (!domainAttr || !zone || !shardZones.has(zone)) {
+		if (!zone) {
 			headers.append('set-cookie', cookie);
 			continue;
 		}
 
-		headers.append('set-cookie', cookie.replace(domainAttr[0], ''));
+		headers.append('set-cookie', cookie.replace(/;\s*domain\s*=[^;]*/gi, ''));
 
 		const now = Date.now();
 		if (now - (lastCookieWarning.get(host) ?? 0) > 60 * 60 * 1000) {
