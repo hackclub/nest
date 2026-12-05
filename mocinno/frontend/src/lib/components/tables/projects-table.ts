@@ -1,7 +1,8 @@
-import { createColumnHelper, renderComponent, renderSnippet } from '@tanstack/svelte-table';
+import { createColumnHelper, renderComponent } from '@tanstack/svelte-table';
 import type { DataTableFeatures } from './admin-table-features.js';
 import { type RouterOutput } from '#lib/trpc.js';
-import ProjectsTableActions, { externalLink } from './projects-table-actions.svelte';
+import ProjectsTableActions from './projects-table-actions.svelte';
+import externalLink from '#lib/components/external-link.svelte';
 
 const columnHelper = createColumnHelper<
 	DataTableFeatures,
@@ -17,13 +18,13 @@ export const columns = columnHelper.columns([
 	}),
 	columnHelper.accessor('demo', {
 		cell: ({ row }) => {
-			return renderSnippet(externalLink, { href: row.original.demo });
+			return renderComponent(externalLink, { href: row.original.demo });
 		},
 		header: 'Demo'
 	}),
 	columnHelper.accessor('repo', {
 		cell: ({ row }) => {
-			return renderSnippet(externalLink, { href: row.original.repo });
+			return renderComponent(externalLink, { href: row.original.repo });
 		},
 		header: 'Repository'
 	}),

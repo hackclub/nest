@@ -219,6 +219,13 @@ export interface NodeStorageStatus {
 	used: number;
 }
 
+export interface NodeTermProxy {
+	port: number;
+	ticket: string;
+	upid: string;
+	user: string;
+}
+
 export type NodeLXCStatusStart = string;
 export type NodeLXCStatusStop = string;
 export type NodeLXCStatusReboot = string;

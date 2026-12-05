@@ -33,6 +33,10 @@ export default defineConfig({
 		allowedHosts: ['localhost', '.localhost', process.env.APP_DOMAIN || ''],
 		proxy: {
 			'/api': {
+				target: `http://localhost:${process.env.MOCINNO_PORT}`,
+				ws: true
+			},
+			'/.well-known': {
 				target: `http://localhost:${process.env.MOCINNO_PORT}`
 			}
 		}

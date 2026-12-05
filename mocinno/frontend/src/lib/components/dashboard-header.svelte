@@ -13,22 +13,30 @@
 
 <header class="sticky top-0 z-50 flex w-full items-center border-b bg-background">
 	<div class="flex h-(--header-height) w-full items-center gap-2 px-4">
-		<span class="font-bold"
-			>{page.url.pathname.startsWith('/admin')
-				? admin
-					? 'Nest Admin'
-					: 'Nest Stats'
-				: 'Nest'}</span
-		>
+		<span class="font-bold">
+			{page.url.pathname.startsWith('/admin') ? (admin ? 'Nest Admin' : 'Nest Stats') : 'Nest'}
+		</span>
 		<NavigationMenu.Root>
 			<NavigationMenu.List>
 				{#if container() && !page.url.pathname.startsWith('/admin')}
 					<NavigationMenu.Item>
 						<NavigationMenu.Link>
 							{#snippet child()}
-								<a href={resolve('/(authed)/dashboard')} class={navigationMenuTriggerStyle()}
-									>Dashboard</a
+								<a href={resolve('/(authed)/dashboard')} class={navigationMenuTriggerStyle()}>
+									Dashboard
+								</a>
+							{/snippet}
+						</NavigationMenu.Link>
+					</NavigationMenu.Item>
+					<NavigationMenu.Item>
+						<NavigationMenu.Link>
+							{#snippet child()}
+								<a
+									href={resolve('/(authed)/dashboard/terminal')}
+									class={navigationMenuTriggerStyle()}
 								>
+									Terminal
+								</a>
 							{/snippet}
 						</NavigationMenu.Link>
 					</NavigationMenu.Item>
@@ -37,26 +45,28 @@
 							{#snippet child()}
 								<a
 									href={resolve('/(authed)/dashboard/domains')}
-									class={navigationMenuTriggerStyle()}>Domains</a
+									class={navigationMenuTriggerStyle()}
 								>
+									Domains
+								</a>
 							{/snippet}
 						</NavigationMenu.Link>
 					</NavigationMenu.Item>
 					<NavigationMenu.Item>
 						<NavigationMenu.Link>
 							{#snippet child()}
-								<a href={resolve('/(authed)/dashboard/keys')} class={navigationMenuTriggerStyle()}
-									>Keys</a
-								>
+								<a href={resolve('/(authed)/dashboard/keys')} class={navigationMenuTriggerStyle()}>
+									Keys
+								</a>
 							{/snippet}
 						</NavigationMenu.Link>
 					</NavigationMenu.Item>
 					<NavigationMenu.Item>
 						<NavigationMenu.Link>
 							{#snippet child()}
-								<a href={resolve('/(authed)/dashboard/email')} class={navigationMenuTriggerStyle()}
-									>Email</a
-								>
+								<a href={resolve('/(authed)/dashboard/email')} class={navigationMenuTriggerStyle()}>
+									Email
+								</a>
 							{/snippet}
 						</NavigationMenu.Link>
 					</NavigationMenu.Item>
@@ -65,8 +75,10 @@
 							{#snippet child()}
 								<a
 									href={resolve('/(authed)/dashboard/projects')}
-									class={navigationMenuTriggerStyle()}>Projects</a
+									class={navigationMenuTriggerStyle()}
 								>
+									Projects
+								</a>
 							{/snippet}
 						</NavigationMenu.Link>
 					</NavigationMenu.Item>
@@ -75,8 +87,10 @@
 							{#snippet child()}
 								<a
 									href={resolve('/(authed)/dashboard/backups')}
-									class={navigationMenuTriggerStyle()}>Backups</a
+									class={navigationMenuTriggerStyle()}
 								>
+									Backups
+								</a>
 							{/snippet}
 						</NavigationMenu.Link>
 					</NavigationMenu.Item>
@@ -94,17 +108,19 @@
 								{#snippet child()}
 									<a
 										href={resolve('/(authed)/admin/applications')}
-										class={navigationMenuTriggerStyle()}>Applications</a
+										class={navigationMenuTriggerStyle()}
 									>
+										Applications
+									</a>
 								{/snippet}
 							</NavigationMenu.Link>
 						</NavigationMenu.Item>
 						<NavigationMenu.Item>
 							<NavigationMenu.Link>
 								{#snippet child()}
-									<a href={resolve('/(authed)/admin/invites')} class={navigationMenuTriggerStyle()}
-										>Invites</a
-									>
+									<a href={resolve('/(authed)/admin/invites')} class={navigationMenuTriggerStyle()}>
+										Invites
+									</a>
 								{/snippet}
 							</NavigationMenu.Link>
 						</NavigationMenu.Item>
@@ -113,8 +129,10 @@
 								{#snippet child()}
 									<a
 										href={resolve('/(authed)/admin/containers')}
-										class={navigationMenuTriggerStyle()}>Containers</a
+										class={navigationMenuTriggerStyle()}
 									>
+										Containers
+									</a>
 								{/snippet}
 							</NavigationMenu.Link>
 						</NavigationMenu.Item>
@@ -123,17 +141,19 @@
 								{#snippet child()}
 									<a
 										href={resolve('/(authed)/admin/lifecycle')}
-										class={navigationMenuTriggerStyle()}>Lifecycle</a
+										class={navigationMenuTriggerStyle()}
 									>
+										Lifecycle
+									</a>
 								{/snippet}
 							</NavigationMenu.Link>
 						</NavigationMenu.Item>
 						<NavigationMenu.Item>
 							<NavigationMenu.Link>
 								{#snippet child()}
-									<a href={resolve('/(authed)/admin/usage')} class={navigationMenuTriggerStyle()}
-										>Usage</a
-									>
+									<a href={resolve('/(authed)/admin/usage')} class={navigationMenuTriggerStyle()}>
+										Usage
+									</a>
 								{/snippet}
 							</NavigationMenu.Link>
 						</NavigationMenu.Item>
@@ -142,17 +162,19 @@
 								{#snippet child()}
 									<a
 										href={resolve('/(authed)/admin/projects')}
-										class={navigationMenuTriggerStyle()}>Projects</a
+										class={navigationMenuTriggerStyle()}
 									>
+										Projects
+									</a>
 								{/snippet}
 							</NavigationMenu.Link>
 						</NavigationMenu.Item>
 						<NavigationMenu.Item>
 							<NavigationMenu.Link>
 								{#snippet child()}
-									<a href={resolve('/(authed)/admin/health')} class={navigationMenuTriggerStyle()}
-										>Health</a
-									>
+									<a href={resolve('/(authed)/admin/health')} class={navigationMenuTriggerStyle()}>
+										Health
+									</a>
 								{/snippet}
 							</NavigationMenu.Link>
 						</NavigationMenu.Item>
@@ -160,18 +182,21 @@
 					<NavigationMenu.Item>
 						<NavigationMenu.Link>
 							{#snippet child()}
-								<a href={resolve('/(authed)/admin/unified')} class={navigationMenuTriggerStyle()}
-									>Unified</a
-								>
+								<a href={resolve('/(authed)/admin/unified')} class={navigationMenuTriggerStyle()}>
+									Unified
+								</a>
 							{/snippet}
 						</NavigationMenu.Link>
 					</NavigationMenu.Item>
 					<NavigationMenu.Item>
 						<NavigationMenu.Link>
 							{#snippet child()}
-								<a href={resolve('/(authed)/admin/engagement')} class={navigationMenuTriggerStyle()}
-									>Engagement</a
+								<a
+									href={resolve('/(authed)/admin/engagement')}
+									class={navigationMenuTriggerStyle()}
 								>
+									Engagement
+								</a>
 							{/snippet}
 						</NavigationMenu.Link>
 					</NavigationMenu.Item>
@@ -179,9 +204,9 @@
 					<NavigationMenu.Item>
 						<NavigationMenu.Link>
 							{#snippet child()}
-								<a href={resolve('/(authed)/application')} class={navigationMenuTriggerStyle()}
-									>Apply</a
-								>
+								<a href={resolve('/(authed)/application')} class={navigationMenuTriggerStyle()}>
+									Apply
+								</a>
 							{/snippet}
 						</NavigationMenu.Link>
 					</NavigationMenu.Item>
@@ -192,13 +217,13 @@
 			{#if !page.url.pathname.startsWith('/admin')}
 				<Button href={resolve('/(authed)/settings')} class="cursor-pointer">Theme</Button>
 				{#if admin}
-					<Button href={resolve('/(authed)/admin')}
-						><span class="rainbow-text">Admin Panel</span></Button
-					>
+					<Button href={resolve('/(authed)/admin')}>
+						<span class="rainbow-text">Admin Panel</span>
+					</Button>
 				{:else if viewer}
-					<Button href={resolve('/(authed)/admin')}
-						><span class="rainbow-text">Stats Panel</span></Button
-					>
+					<Button href={resolve('/(authed)/admin')}>
+						<span class="rainbow-text">Stats Panel</span>
+					</Button>
 				{/if}
 			{:else}
 				<Button href={resolve('/(authed)/dashboard')}>Back to Dashboard</Button>

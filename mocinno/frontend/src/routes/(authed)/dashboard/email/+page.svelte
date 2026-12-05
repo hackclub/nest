@@ -7,6 +7,6 @@
 
 <Head title="Email" />
 
-<div class="flex flex-1 items-center justify-center">
+<div class="mx-auto flex w-full max-w-4xl flex-1 flex-col py-4 md:px-0">
 	<EmailView {...data} />
 </div>

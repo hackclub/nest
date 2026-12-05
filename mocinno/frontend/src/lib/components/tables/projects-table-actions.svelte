@@ -1,7 +1,3 @@
-<script module>
-	export { externalLink };
-</script>
-
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
@@ -29,18 +25,6 @@
 		deleteWorking = false;
 	};
 </script>
-
-{#snippet externalLink({ href }: { href: string })}
-	<a
-		{href}
-		rel="external noreferrer"
-		target="_blank"
-		class="block max-w-56 truncate hover:underline"
-		title={href}
-	>
-		{href}
-	</a>
-{/snippet}
 
 <ConfirmDialog
 	bind:open={deleteConfirm}
