@@ -90,7 +90,7 @@ app.get(
 					.connect({
 						host: container.ip!,
 						port: 22,
-						username: 'lara',
+						username: 'root',
 						privateKey: files.BASTION_PROXY_PRIV_KEY
 					});
 			},
