@@ -6,7 +6,7 @@
 	"scripts": {
 		"start": "NODE_ENV=production bun run --sql-preconnect src/index.ts",
 		"start:prod": "bun ./dist",
-		"dev": "bun run --sql-preconnect --watch src/index.ts",
+		"dev": "bun --bun run --sql-preconnect --watch src/index.ts",
 		"bastion": "NODE_ENV=production bun run --sql-preconnect src/bastion.ts",
 		"build": "bun build src/index.ts --outdir dist --production --splitting --format esm --minify --target bun",
 		"bastion:dev": "bun run --sql-preconnect --watch src/bastion.ts",

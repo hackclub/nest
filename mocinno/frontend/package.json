@@ -17,6 +17,7 @@
 		"@better-auth/oauth-provider": "^1.7.18",
 		"@fontsource-variable/inter": "^5.2.8",
 		"@fontsource/dm-mono": "^5.3.0",
+		"@fontsource/jetbrains-mono": "^5.3.0",
 		"@internationalized/date": "^3.12.4",
 		"@lucide/svelte": "^1.70.0",
 		"@mocinno/backend": "workspace:",

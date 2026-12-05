@@ -1,6 +1,5 @@
 <script lang="ts">
 	import Head from '#lib/components/head.svelte';
-	import * as Card from '#lib/components/ui/card/index.js';
 	import { Xterm, XtermAddon } from '@battlefieldduck/xterm-svelte';
 	import type {
 		ITerminalOptions,
@@ -13,42 +12,42 @@
 	let { data }: PageProps = $props();
 
 	let terminal = $state<Terminal>();
+	let shellSocket = $state<WebSocket>();
 
 	const options: ITerminalOptions & ITerminalInitOnlyOptions = {
-		fontFamily: 'Consolas'
+		fontFamily: 'JetBrains Mono'
 	};
 
 	async function onLoad() {
-		console.log('Child component has loaded');
+		shellSocket = new WebSocket(`/api/term/${data.container!.id}`);
 
 		// FitAddon Usage
 		const fitAddon = new (await XtermAddon.FitAddon()).FitAddon();
 		const webglAddon = new (await XtermAddon.WebglAddon()).WebglAddon();
+		const attachAddon = new (await XtermAddon.AttachAddon()).AttachAddon(shellSocket);
 		terminal?.loadAddon(fitAddon);
 		terminal?.loadAddon(webglAddon);
+		terminal?.loadAddon(attachAddon);
 		fitAddon.fit();
 
-		terminal?.write('Hello World');
+		setInterval(() => {
+			fitAddon.fit();
+		}, 250);
 	}
 
-	function onData(data: string) {
-		console.log('onData()', data);
-	}
-
-	function onKey(data: { key: string; domEvent: KeyboardEvent }) {
-		console.log('onKey()', data);
+	async function onResize({ cols, rows }: { cols: number; rows: number }) {
+		if (shellSocket && shellSocket.readyState === WebSocket.OPEN) {
+			shellSocket.send(JSON.stringify({ type: 'resize', cols, rows }));
+		}
 	}
 </script>
 
 <Head title="Terminal" />
 
-<div class="flex flex-1 flex-col gap-4">
-	<h2 class="text-2xl font-bold tracking-tight">Terminal</h2>
-	<p class="mt-1 text-muted-foreground">Quick access to your container for troubleshooting.</p>
-	<Card.Root class="container w-full flex-1 flex-col">
-		<Card.Content class="text-center">
-			<p class="text-sm text-muted-foreground">Unavailable, this feature is not yet implemented.</p>
-			<Xterm bind:terminal {options} {onLoad} {onData} {onKey} />
-		</Card.Content>
-	</Card.Root>
-</div>
+<Xterm
+	class="-mx-4 -mb-4 h-[calc(100dvh-var(--header-height))] w-[calc(100%+2rem)] md:mx-0 md:w-full"
+	bind:terminal
+	{options}
+	{onLoad}
+	{onResize}
+/>

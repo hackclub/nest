@@ -2,121 +2,118 @@ import { route, type userVariables } from '@/middleware';
 import { upgradeWebSocket } from '@hono/bun';
 import type { Context } from 'hono';
 import { z } from 'zod';
-import { db } from '@/db';
-import * as env from '@/env';
-import { pveFetch } from '@/pve-utils';
-import type { NodeTermProxy } from '@/types/pve';
-
-const states = {
-	start: 1,
-	connecting: 2,
-	connected: 3,
-	disconnecting: 4,
-	disconnected: 5,
-	reconnecting: 6
-} as const;
+import { db, schema } from '@/db';
+import * as files from '@/files';
+import { Client as SSHClient, type ClientChannel } from 'ssh2';
+import { recordSshLogin } from '@/ssh-activity';
 
 const app = route.createApp();
 
 app.get(
 	'/:id',
 	upgradeWebSocket(async (c: Context<{ Variables: userVariables }>) => {
-		let proxmoxSocket: WebSocket | null = null;
-		let keepAliveInterval: NodeJS.Timeout | null = null;
-		let state: number = states.start;
+		const sshClient: SSHClient = new SSHClient();
+		let shellStream: ClientChannel | null = null;
+		let container: schema.Container | undefined | null = null;
 
 		const { id: idString } = c.req.param();
 
 		let id: number;
 
-		if (!idString) {
-			throw new Error('Container ID is required.');
-		}
-
-		if (!c.var.user) {
-			throw new Error('User is not authenticated.');
-		}
-
-		if (z.number().safeParse(Number(idString)).success) {
-			id = Number(idString);
-		} else {
-			throw new Error('Invalid container ID.');
-		}
-
-		const container = await db.query.containersTable.findFirst({
-			where: { id, user_id: c.var.user.id }
-		});
-
-		if (!container) {
-			throw new Error('Container not found or does not belong to the user.');
-		}
-
-		const termStart = await pveFetch<{ data: NodeTermProxy }>(
-			`/nodes/${container.node}/lxc/${container.vmid}/termproxy`
-		);
-
 		return {
-			onOpen: (event, ws) => {
-				proxmoxSocket = new WebSocket(
-					`${env.PVE_URL}/nodes/${container.node}/lxc/${container.vmid}/vncwebsocket?port=${termStart.data.port}&vncticket=${termStart.data.ticket}`,
-					{
-						headers: {
-							Authorization: `PVEAPIToken=${env.PVE_TOKEN}`
-						}
-					}
-				);
-
-				if (!proxmoxSocket) {
-					ws.send(JSON.stringify({ error: 'Failed to connect to Proxmox WebSocket.' }));
-					ws.close();
+			onOpen: async (event, ws) => {
+				if (!idString) {
+					ws.close(1008, 'Container ID is required.');
 					return;
 				}
 
-				keepAliveInterval = setInterval(() => {
-					proxmoxSocket!.send('2');
-				}, 30 * 1000);
+				const user = c.get('user');
 
-				proxmoxSocket.onmessage = (event) => {
-					const answer = new Uint8Array(event.data);
-					if (state === states.connected) {
-						ws.send(answer);
-					} else if (state === states.connecting) {
-						if (answer[0] === 79 && answer[1] === 75) {
-							// "OK"
-							state = states.connected;
-							ws.send(
-								JSON.stringify({ message: 'Connected to Proxmox WebSocket.', status: 'connected' })
-							);
-						} else {
-							state = states.disconnected;
-							ws.send(
-								JSON.stringify({
-									error: 'Failed to connect to Proxmox WebSocket.',
-									status: 'error'
+				if (!user) {
+					ws.close(1008, 'User not authenticated.\n');
+					return;
+				}
+
+				if (z.number().safeParse(Number(idString)).success) {
+					id = Number(idString);
+				} else {
+					ws.close(1008, 'Invalid container ID.\n');
+					return;
+				}
+
+				container = await db.query.containersTable.findFirst({
+					where: { id, user_id: user.id }
+				});
+
+				if (!container) {
+					ws.close(1008, 'Container not found or does not belong to the user.\n');
+					return;
+				}
+
+				if (!container.vmid) {
+					ws.close(1008, 'Container not yet provisioned.\n');
+					return;
+				}
+
+				sshClient
+					.on('ready', () => {
+						recordSshLogin(container!.id).catch((err) => {
+							console.error('Failed to record SSH login:', err);
+						});
+						sshClient.shell((err, stream) => {
+							if (err) ws.send(`Shell error: ${err.message}`);
+							shellStream = stream;
+							stream
+								.on('exit', (code: number | null, signalName: string) => {
+									if (typeof code === 'number') {
+										ws.send(`SSH stream exited with code: ${code}\n`);
+										ws.close(code, 'SSH stream exited with code');
+										sshClient.end();
+										return;
+									} else if (signalName) {
+										ws.send(`SSH stream exited with signal: ${signalName}\n`);
+										ws.close(0, `SSH stream exited with signal: ${signalName}\n`);
+										sshClient.end();
+										return;
+									} else {
+										ws.send('SSH stream exited without code or signal\n');
+										ws.close(0, 'SSH stream exited without code or signal');
+										sshClient.end();
+										return;
+									}
 								})
-							);
-							proxmoxSocket!.close();
-						}
-					}
-				};
-
-				proxmoxSocket.send(`${termStart.data.user}:${termStart.data.ticket}`);
+								.on('data', (data: Buffer) => {
+									ws.send(Uint8Array.from(data));
+								});
+						});
+					})
+					.connect({
+						host: container.ip!,
+						port: 22,
+						username: 'lara',
+						privateKey: files.BASTION_PROXY_PRIV_KEY
+					});
 			},
 			onMessage: (event) => {
-				if (state !== states.connected && !proxmoxSocket) {
-					return;
+				if (typeof event.data === 'string') {
+					try {
+						const message = JSON.parse(event.data);
+
+						if (message.type === 'resize' && shellStream) {
+							const { cols, rows } = message;
+							shellStream.setWindow(rows, cols, 0, 0);
+							return;
+						}
+					} catch {
+						// Ignore
+					}
 				}
-				const data = event.data;
-				if (typeof data === 'string') {
-					proxmoxSocket!.send(`0:${data.length.toString()}:${data}`);
+				if (shellStream) {
+					shellStream.write(event.data);
 				}
 			},
 			onClose: () => {
-				state = states.disconnected;
-				if (proxmoxSocket) {
-					proxmoxSocket.close();
-					clearInterval(keepAliveInterval!);
-				}
+				sshClient.end();
 			}
 		};
 	})
