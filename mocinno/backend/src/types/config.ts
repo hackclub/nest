@@ -1,6 +1,15 @@
 interface ServerConfig {
 	name: string;
 	node: string;
+	shard?: string;
+	pve?: {
+		url: string;
+		token: string;
+	};
+	satellite?: {
+		url: string;
+		token: string;
+	};
 	location: string;
 	maxServers: number;
 	hostIP: string;

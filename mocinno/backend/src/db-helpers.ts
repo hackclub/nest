@@ -105,6 +105,11 @@ export async function findContainerByUsername(username: string) {
 	return user ?? null;
 }
 
+export async function findContainerById(id: number) {
+	const [user] = await db.select().from(containersTable).where(eq(containersTable.id, id));
+	return user ?? null;
+}
+
 export async function findContainerByVmid(vmid: number) {
 	const [user] = await db.select().from(containersTable).where(eq(containersTable.vmid, vmid));
 	return user ?? null;

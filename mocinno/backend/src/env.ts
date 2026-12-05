@@ -10,6 +10,31 @@ export const isUndefinedOrEmpty = <T>(
 
 export const NODE_ENV = isUndefinedOrEmpty(process.env.NODE_ENV, 'development');
 
+export const NEST_ROLE = (() => {
+	const role = isUndefinedOrEmpty(process.env.NEST_ROLE, 'main');
+	if (role !== 'main' && role !== 'satellite') {
+		throw new Error(`NEST_ROLE must be "main" or "satellite", got "${role}"`);
+	}
+	return role;
+})();
+
+export const SATELLITE_SYNC_TOKEN = (() => {
+	if (
+		NEST_ROLE === 'satellite' &&
+		!isUndefinedOrEmpty(process.env.SATELLITE_SYNC_TOKEN, undefined)
+	) {
+		throw new Error('SATELLITE_SYNC_TOKEN environment variable is required on satellites');
+	}
+	return process.env.SATELLITE_SYNC_TOKEN as string;
+})();
+
+export const MAIN_URL = (() => {
+	if (NEST_ROLE === 'satellite' && !isUndefinedOrEmpty(process.env.MAIN_URL, undefined)) {
+		throw new Error('MAIN_URL environment variable is required on satellites');
+	}
+	return process.env.MAIN_URL as string;
+})();
+
 export const MOCINNO_PORT = Number(isUndefinedOrEmpty<number>(process.env.MOCINNO_PORT, 3001));
 
 export const MOCINNO_MAX_BODY_REQUEST_SIZE = Number(
@@ -19,7 +44,7 @@ export const MOCINNO_MAX_BODY_REQUEST_SIZE = Number(
 export const MOCINNO_HOSTNAME = isUndefinedOrEmpty(process.env.MOCINNO_HOSTNAME, 'localhost');
 
 export const ENCRYPTION_KEY = (() => {
-	if (!isUndefinedOrEmpty(process.env.ENCRYPTION_KEY, undefined)) {
+	if (NEST_ROLE === 'main' && !isUndefinedOrEmpty(process.env.ENCRYPTION_KEY, undefined)) {
 		throw new Error('ENCRYPTION_KEY environment variable is required');
 	}
 	return process.env.ENCRYPTION_KEY as string;
@@ -66,7 +91,7 @@ export const AIRBRIDGE_KEY = isUndefinedOrEmpty<string | undefined>(
 );
 
 export const OAUTH_CLIENT_ID = (() => {
-	if (!isUndefinedOrEmpty(process.env.OAUTH_CLIENT_ID, undefined)) {
+	if (NEST_ROLE === 'main' && !isUndefinedOrEmpty(process.env.OAUTH_CLIENT_ID, undefined)) {
 		throw new Error('OAUTH_CLIENT_ID environment variable is required');
 	}
 
@@ -74,7 +99,7 @@ export const OAUTH_CLIENT_ID = (() => {
 })();
 
 export const OAUTH_CLIENT_SECRET = (() => {
-	if (!isUndefinedOrEmpty(process.env.OAUTH_CLIENT_SECRET, undefined)) {
+	if (NEST_ROLE === 'main' && !isUndefinedOrEmpty(process.env.OAUTH_CLIENT_SECRET, undefined)) {
 		throw new Error('OAUTH_CLIENT_SECRET environment variable is required');
 	}
 

@@ -27,6 +27,7 @@ import type {
 	NodeLXCStatusStop
 } from '@/types/pve';
 import { checkDNSVerification, isWhitelisted } from '@/utils';
+import { scheduleSatelliteSync } from '@/satellite-sync';
 import { createEmailAccount, getEmailAccount, resetEmailPassword } from '@/stalwart';
 
 const domainString = z.stringFormat('domain', z.regexes.domain);
@@ -282,6 +283,7 @@ const userRouter = router({
 				.delete(schema.applicationsTable)
 				.where(eq(schema.applicationsTable.user_id, ctx.user.id));
 		}
+		scheduleSatelliteSync();
 
 		await db
 			.update(schema.session)
@@ -361,6 +363,7 @@ const userRouter = router({
 				domain: input.domain,
 				proxy: input.proxy
 			});
+			scheduleSatelliteSync();
 
 			return { success: true, message: `${input.domain} added`, domain: row };
 		}),
@@ -398,6 +401,7 @@ const userRouter = router({
 			}
 
 			await dbHelpers.removeDomain(container.id, input.domain);
+			scheduleSatelliteSync();
 
 			return { success: true, message: `${input.domain} removed` };
 		}),
@@ -600,6 +604,7 @@ const userRouter = router({
 				.update(schema.containersTable)
 				.set({ ssh_keys: keys })
 				.where(eq(schema.containersTable.id, container.id));
+			scheduleSatelliteSync();
 
 			if (container.vmid) {
 				try {
@@ -668,6 +673,7 @@ const userRouter = router({
 				.update(schema.containersTable)
 				.set({ ssh_keys: keys })
 				.where(eq(schema.containersTable.id, container.id));
+			scheduleSatelliteSync();
 
 			if (container.vmid) {
 				try {

@@ -2,11 +2,11 @@ import * as env from './env';
 import { route } from './middleware';
 
 import '@/proxy/index.ts';
-import routes from '@/routes';
 import { mount } from 'hono/mount';
 import { websocket } from '@hono/bun';
 import { logger } from 'hono/logger';
 import { syncAllContainerNetworks } from '@/network';
+import { scheduleSatelliteSync } from '@/satellite-sync';
 import { serverClient } from '@/modules/auth/client';
 import { auth } from '@/modules/auth';
 import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
@@ -16,8 +16,10 @@ const app = route.createApp();
 
 app.use(logger());
 
-app.route('', routes);
-app.get('/.well-known/oauth-authorization-server/*', mount(oauthProviderAuthServerMetadata(auth)));
+if (env.NEST_ROLE === 'main') {
+	app.route('', (await import('@/routes')).default);
+  
+  app.get('/.well-known/oauth-authorization-server/*', mount(oauthProviderAuthServerMetadata(auth)));
 app.get('/.well-known/oauth-protected-resource/api/mcp', async (c) => {
 	const url = new URL(c.req.url);
 	return c.json(
@@ -29,8 +31,15 @@ app.get('/.well-known/oauth-protected-resource/api/mcp', async (c) => {
 		})
 	);
 });
-// Bring container networking in line with the node config (gateways, ipv6 prefix)
-syncAllContainerNetworks().catch((err) => console.error('[network] Startup sync crashed:', err));
+
+	// Bring container networking in line with the node config (gateways, ipv6 prefix)
+	syncAllContainerNetworks().catch((err) => console.error('[network] Startup sync crashed:', err));
+
+	scheduleSatelliteSync();
+	Bun.cron('*/5 * * * *', scheduleSatelliteSync);
+} else {
+	app.route('/api/internal', (await import('@/routes/internal')).default);
+}
 
 process.on('uncaughtException', (error) => {
 	console.error(error);

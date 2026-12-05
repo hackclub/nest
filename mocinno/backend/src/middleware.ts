@@ -1,7 +1,7 @@
 import { getConnInfo } from '@hono/bun';
 import { ipRestriction } from 'hono/ip-restriction';
 import { createMiddleware, createFactory } from 'hono/factory';
-import { auth } from '@/modules/auth';
+import type { auth } from '@/modules/auth';
 
 export type userVariables = {
 	user: typeof auth.$Infer.Session.user | null;
@@ -45,6 +45,7 @@ export const authMiddleware = createMiddleware<{
 	Variables: userVariables;
 }>(async (c, next) => {
 	try {
+		const { auth } = await import('@/modules/auth');
 		const session = await auth.api.getSession({ headers: c.req.raw.headers });
 		if (!session) {
 			c.set('user', null);

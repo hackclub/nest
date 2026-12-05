@@ -34,8 +34,10 @@ import {
 import { getContainerUsage } from '@/container-usage';
 import { render } from 'react-email';
 import ApprovedEmail from '@email/approved';
+import ApprovedShardEmail from '@email/approved-shard';
 import RejectedEmail from '@email/rejected';
 import { applicationReviewSchema } from '@/application-review';
+import { scheduleSatelliteSync } from '@/satellite-sync';
 const { randomBytes } = await import('node:crypto');
 
 let nodeStats:
@@ -109,6 +111,7 @@ async function runMassMigration(
 				.update(schema.containersTable)
 				.set({ node: job.to })
 				.where(eq(schema.containersTable.id, container.id));
+			scheduleSatelliteSync();
 
 			// Gateways and ipv6 prefix differ per node
 			await syncContainerNetwork({ ...container, vmid, node: job.to });
@@ -154,9 +157,14 @@ const adminRouter = router({
 				return { success: false, message: 'Source and target node must differ' };
 			}
 
-			const nodes = CONFIG.servers.map((s) => s.node);
-			if (!nodes.includes(input.from) || !nodes.includes(input.to)) {
+			const from = CONFIG.servers.find((s) => s.node === input.from);
+			const to = CONFIG.servers.find((s) => s.node === input.to);
+			if (!from || !to) {
 				return { success: false, message: 'Unknown node' };
+			}
+
+			if (from.pve?.url !== to.pve?.url) {
+				return { success: false, message: 'Nodes are in different PVE clusters' };
 			}
 
 			const containers = await db.query.containersTable.findMany({
@@ -332,7 +340,7 @@ const adminRouter = router({
 						},
 						{
 							user: {
-								id: {
+								email: {
 									ilike: queryLike
 								}
 							}
@@ -654,17 +662,18 @@ const adminRouter = router({
 
 			switch (input.action) {
 				case 'approve': {
-					const vmid = await getNextVmid();
 					const node = await getNextNode();
 
 					const serverConfig = CONFIG.servers.find((s) => s.node === node);
 
-					if (!serverConfig) {
+					if (!node || !serverConfig) {
 						return {
 							success: false,
 							message: "Something has gone terribly wrong, the server configuration can't be found"
 						};
 					}
+
+					const vmid = await getNextVmid(node);
 
 					setTimeout(requestNodeStats, 0);
 
@@ -727,17 +736,28 @@ const adminRouter = router({
 								.update(schema.containersTable)
 								.set({ vmid })
 								.where(eq(schema.containersTable.id, container.id));
+							scheduleSatelliteSync();
 
 							await transporter.sendMail({
 								from: SMTP_FROM,
 								to: application.user?.email ?? application.email!, // This situation might happen in-between migrations but not in the near future
 								subject: 'Nest account approved!',
 								html: await render(
-									<ApprovedEmail
-										username={application.username}
-										domain={APP_DOMAIN || 'hackclub.app'}
-										url={APP_DOMAIN || 'https://dashboard.hackclub.app'}
-									/>
+									serverConfig.shard ? (
+										<ApprovedShardEmail
+											username={application.username}
+											shard={serverConfig.shard}
+											region={serverConfig.location}
+											domain={APP_DOMAIN || 'hackclub.app'}
+											url={APP_DOMAIN || 'https://dashboard.hackclub.app'}
+										/>
+									) : (
+										<ApprovedEmail
+											username={application.username}
+											domain={APP_DOMAIN || 'hackclub.app'}
+											url={APP_DOMAIN || 'https://dashboard.hackclub.app'}
+										/>
+									)
 								)
 							});
 						})

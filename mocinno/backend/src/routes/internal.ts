@@ -8,6 +8,16 @@ import {
 } from '@/pve-utils';
 import * as db from '@/db-helpers';
 import * as files from '@/files';
+import { SHARDS, userHostnames } from '@/utils';
+import { NEST_ROLE, SATELLITE_SYNC_TOKEN } from '@/env';
+import {
+	applySatelliteSync,
+	bearerMatches,
+	satelliteNodesForAuth,
+	syncPayloadSchema,
+	UnconfirmedEmptySyncError
+} from '@/satellite-sync';
+import { recordSshFailure, recordSshLogin, sshEventSchema } from '@/ssh-activity';
 import type { NodeLXCStatusStart } from '@/types/pve';
 
 const app = route.createApp();
@@ -101,6 +111,7 @@ app.get('/tls-ask', async (c) => {
 
 	if (domain.endsWith('.hackclub.app')) {
 		const parts = domain.replace('.hackclub.app', '').split('.');
+		if (parts.length > 1 && SHARDS.includes(parts[parts.length - 1]!)) parts.pop();
 		const username = parts[parts.length - 1];
 
 		if (!username) {
@@ -117,7 +128,7 @@ app.get('/tls-ask', async (c) => {
 
 		const domainRow = await db.getDomainByName(domain);
 
-		if (domainRow || domain === `${username}.hackclub.app`) {
+		if (domainRow || userHostnames(username).includes(domain)) {
 			return c.text('OK');
 		}
 
@@ -133,6 +144,49 @@ app.get('/tls-ask', async (c) => {
 
 	c.status(404);
 	return c.text('Not found');
+});
+
+app.post('/sync', async (c) => {
+	if (NEST_ROLE !== 'satellite') return c.json({ success: false }, 404);
+
+	if (!bearerMatches(c.req.header('Authorization'), SATELLITE_SYNC_TOKEN)) {
+		return c.json({ error: 'Forbidden.', success: false }, 403);
+	}
+
+	const payload = syncPayloadSchema.safeParse(await c.req.json().catch(() => null));
+	if (!payload.success) return c.json({ success: false }, 400);
+
+	try {
+		await applySatelliteSync(payload.data);
+	} catch (err) {
+		if (!(err instanceof UnconfirmedEmptySyncError)) throw err;
+		console.error('[satellite-sync]', err.message);
+		return c.json({ error: err.message, success: false }, 409);
+	}
+	return c.json({ success: true });
+});
+
+app.post('/ssh-event', async (c) => {
+	if (NEST_ROLE !== 'main') return c.json({ success: false }, 404);
+
+	const nodes = satelliteNodesForAuth(c.req.header('Authorization'));
+	if (!nodes) return c.json({ error: 'Forbidden.', success: false }, 403);
+
+	const event = sshEventSchema.safeParse(await c.req.json().catch(() => null));
+	if (!event.success) return c.json({ success: false }, 400);
+
+	if (event.data.kind === 'failure') {
+		await recordSshFailure(event.data.reason, event.data.at);
+		return c.json({ success: true });
+	}
+
+	const container = await db.findContainerById(event.data.containerId);
+	if (!container?.node || !nodes.includes(container.node)) {
+		return c.json({ error: 'Forbidden.', success: false }, 403);
+	}
+
+	await recordSshLogin(container.id, event.data.at);
+	return c.json({ success: true });
 });
 
 // wtf is this route used for
