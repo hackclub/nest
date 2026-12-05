@@ -15,6 +15,9 @@
 	import { page } from '$app/state';
 
 	const flash = getFlash(page);
+	const cpuUsageFormatter = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 3 });
+	const formatCpuUsage = (cpu: number | undefined) =>
+		cpu === undefined || !Number.isFinite(cpu) ? '–' : `${cpuUsageFormatter.format(cpu * 100)}%`;
 
 	type Container = RouterOutput['user']['container'];
 
@@ -121,6 +124,10 @@
 						<Table.Cell>{containerQuery.data?.username}</Table.Cell>
 					</Table.Row>
 					<Table.Row>
+						<Table.Cell class="font-medium">Node</Table.Cell>
+						<Table.Cell>{containerQuery.data?.node}</Table.Cell>
+					</Table.Row>
+					<Table.Row>
 						<Table.Cell class="font-medium">VMID</Table.Cell>
 						<Table.Cell>{containerQuery.data?.vmid}</Table.Cell>
 					</Table.Row>
@@ -141,15 +148,19 @@
 						<Table.Cell>{containerQuery.data?.status?.name}</Table.Cell>
 					</Table.Row>
 					<Table.Row>
-						<Table.Cell class="font-medium">CPU</Table.Cell>
+						<Table.Cell class="font-medium">CPU Cores</Table.Cell>
 						<Table.Cell>{containerQuery.data?.status?.cpus}</Table.Cell>
 					</Table.Row>
 					<Table.Row>
+						<Table.Cell class="font-medium">CPU Usage</Table.Cell>
+						<Table.Cell>{formatCpuUsage(containerQuery.data?.status?.cpu)}</Table.Cell>
+					</Table.Row>
+					<Table.Row>
 						<Table.Cell class="font-medium">Memory</Table.Cell>
-						<Table.Cell
-							>{Math.floor((containerQuery.data?.status?.mem || 0) / 1048576)} / {(containerQuery
-								.data?.status?.maxmem || 0) / 1048576} MB</Table.Cell
-						>
+						<Table.Cell>
+							{Math.floor((containerQuery.data?.status?.mem || 0) / 1048576)} / {(containerQuery
+								.data?.status?.maxmem || 0) / 1048576} MB
+						</Table.Cell>
 					</Table.Row>
 				</Table.Body>
 			</Table.Root>
@@ -157,9 +168,17 @@
 			<div class="flex items-center justify-between rounded-xl border bg-muted/25 p-5 shadow-sm">
 				<div>
 					<span class="font-medium">SSH Access:</span>
-					<code class="rounded-md border border-border px-2.5 py-1.5 font-mono text-sm"
-						>ssh {containerQuery.data?.username}@hackclub.app</code
-					>
+					<code class="rounded-md border border-border px-2.5 py-1.5 font-mono text-sm">
+						ssh {containerQuery.data?.username}@hackclub.app
+					</code>
+				</div>
+			</div>
+			<div class="flex items-center justify-between rounded-xl border bg-muted/25 p-5 shadow-sm">
+				<div>
+					<span class="font-medium">MCP Server:</span>
+					<code class="rounded-md border border-border px-2.5 py-1.5 font-mono text-sm">
+						https://hackclub.app/api/mcp
+					</code>
 				</div>
 			</div>
 			<div class="mt-4 flex gap-x-3 border-t border-border pt-6">
@@ -170,23 +189,26 @@
 						class="cursor-pointer"
 						disabled={buttonState.stop || containerQuery.data?.suspended}
 						onclick={() => stopContainer()}
-						>{#if buttonState.stop}<Spinner />{/if}Stop Container</Button
 					>
+						{#if buttonState.stop}<Spinner />{/if}Stop Container
+					</Button>
 					<Button
 						size="lg"
 						class="cursor-pointer"
 						disabled={buttonState.reboot || containerQuery.data?.suspended}
 						onclick={() => rebootContainer()}
-						>{#if buttonState.reboot}<Spinner />{/if}Restart Container</Button
 					>
+						{#if buttonState.reboot}<Spinner />{/if}Restart Container
+					</Button>
 				{:else}
 					<Button
 						size="lg"
 						class="cursor-pointer"
 						disabled={buttonState.start || containerQuery.data?.suspended}
 						onclick={() => startContainer()}
-						>{#if buttonState.start}<Spinner />{/if}Start Container</Button
 					>
+						{#if buttonState.start}<Spinner />{/if}Start Container
+					</Button>
 				{/if}
 				<div class="flex-1"></div>
 				{#if session().session.sudo && !containerQuery.data?.suspended}
@@ -204,8 +226,9 @@
 							requestSudo();
 						}
 					}}
-					>{#if buttonState.delete}<Spinner />{/if}Delete Container</Button
 				>
+					{#if buttonState.delete}<Spinner />{/if}Delete Container
+				</Button>
 			</div>
 		{:else}
 			<Alert.Root

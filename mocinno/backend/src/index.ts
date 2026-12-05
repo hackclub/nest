@@ -5,7 +5,6 @@ import '@/proxy/index.ts';
 import { mount } from 'hono/mount';
 import { websocket } from '@hono/bun';
 import { logger } from 'hono/logger';
-import { showRoutes } from 'hono/dev';
 import { syncAllContainerNetworks } from '@/network';
 import { scheduleSatelliteSync } from '@/satellite-sync';
 import { serverClient } from '@/modules/auth/client';
@@ -51,10 +50,6 @@ process.on('uncaughtException', (error) => {
 
 process.on('unhandledRejection', (error) => {
 	console.error(error);
-});
-
-showRoutes(app, {
-	verbose: true
 });
 
 export default {
