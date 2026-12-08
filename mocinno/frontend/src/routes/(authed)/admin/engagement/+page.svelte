@@ -2,6 +2,7 @@
 	import Head from '#lib/components/head.svelte';
 	import EngagementFunnel from '#lib/components/engagement-funnel.svelte';
 	import ActivityChart from '#lib/components/activity-chart.svelte';
+	import SignupsChart from '#lib/components/signups-chart.svelte';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 
 	let { data } = $props();
@@ -67,6 +68,10 @@
 
 	<div class="rounded-md border border-border p-4">
 		<ActivityChart daily={stats.daily} />
+	</div>
+
+	<div class="rounded-md border border-border p-4">
+		<SignupsChart signups={stats.signups} />
 	</div>
 
 	<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">

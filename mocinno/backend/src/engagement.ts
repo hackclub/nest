@@ -2,6 +2,14 @@ import { gte, sql, sum, type SQL } from 'drizzle-orm';
 
 import { db, schema } from '@/db';
 import { localDay } from '@/ssh-activity';
+import {
+	type Bucket,
+	dailyBuckets,
+	localDate,
+	monthlyBuckets,
+	type UnifiedHistoryRange,
+	weeklyBuckets
+} from '@/unified';
 
 const DAY = 24 * 60 * 60 * 1000;
 const CACHE_MS = 5 * 60 * 1000;
@@ -27,12 +35,16 @@ export type Funnel = {
 // `either` counts a person once if they SSHed in, used the dashboard, or both
 export type ActiveCounts = { either: number; ssh: number; web: number };
 
+// new accounts per bucket: 30d by day, 6m by week, 1y by month
+export type SignupPoint = { start: string; end: string; signups: number; total: number };
+
 export type EngagementStats = {
 	active: { today: ActiveCounts; week: ActiveCounts; month: ActiveCounts };
 	daily: ({ day: string } & ActiveCounts)[];
 	failures: { reason: string; count: number }[];
 	funnel: Record<FunnelRange, Funnel>;
 	medianReviewHours: number | null;
+	signups: Record<UnifiedHistoryRange, SignupPoint[]>;
 	generatedAt: string;
 };
 
@@ -159,6 +171,41 @@ async function getFunnel(since: Date | null): Promise<Funnel> {
 	return rows[0]!;
 }
 
+// deleted users are gone from "user", so they're not counted, same as the funnel
+async function getSignups(now: Date): Promise<Record<UnifiedHistoryRange, SignupPoint[]>> {
+	const ranges: Record<UnifiedHistoryRange, Bucket[]> = {
+		'30d': dailyBuckets(now, 30),
+		'6m': weeklyBuckets(now, 26),
+		'1y': monthlyBuckets(now, 12)
+	};
+	const earliest = new Date(
+		Math.min(...Object.values(ranges).map((buckets) => buckets[0]!.start.getTime()))
+	);
+
+	const [before] = (await db.execute(sql`
+		select count(*)::int as n from "user" where created_at < ${earliest}
+	`)) as { n: number }[];
+	const rows = (await db.execute(sql`
+		select created_at from "user" where created_at >= ${earliest} order by created_at
+	`)) as { created_at: Date | string }[];
+	const times = rows.map((r) => new Date(r.created_at).getTime());
+	const beforeEarliest = before?.n ?? 0;
+
+	const build = (buckets: Bucket[]) =>
+		buckets.map(({ start, end }) => {
+			const from = start.getTime();
+			const to = end.getTime();
+			return {
+				start: localDate(start),
+				end: localDate(end),
+				signups: times.filter((t) => t >= from && t < to).length,
+				total: beforeEarliest + times.filter((t) => t < to).length
+			};
+		});
+
+	return { '30d': build(ranges['30d']), '6m': build(ranges['6m']), '1y': build(ranges['1y']) };
+}
+
 async function getMedianReviewHours(since: Date) {
 	const rows = (await db.execute(sql`
 		select percentile_cont(0.5) within group (
@@ -172,7 +219,7 @@ async function getMedianReviewHours(since: Date) {
 }
 
 export async function computeEngagementStats(now = new Date()): Promise<EngagementStats> {
-	const [active, daily, failureRows, funnelAll, funnel90, funnel30, medianReviewHours] =
+	const [active, daily, failureRows, funnelAll, funnel90, funnel30, medianReviewHours, signups] =
 		await Promise.all([
 			getActive(now),
 			getDaily(now),
@@ -187,7 +234,8 @@ export async function computeEngagementStats(now = new Date()): Promise<Engageme
 			getFunnel(null),
 			getFunnel(new Date(now.getTime() - 90 * DAY)),
 			getFunnel(new Date(now.getTime() - 30 * DAY)),
-			getMedianReviewHours(new Date(now.getTime() - 30 * DAY))
+			getMedianReviewHours(new Date(now.getTime() - 30 * DAY)),
+			getSignups(now)
 		]);
 
 	return {
@@ -196,6 +244,7 @@ export async function computeEngagementStats(now = new Date()): Promise<Engageme
 		failures: failureRows.sort((a, b) => b.count - a.count),
 		funnel: { all: funnelAll, '90d': funnel90, '30d': funnel30 },
 		medianReviewHours,
+		signups,
 		generatedAt: now.toISOString()
 	};
 }

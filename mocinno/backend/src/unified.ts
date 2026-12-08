@@ -30,13 +30,13 @@ export type UnifiedStats = {
 	sourceError: string | null;
 };
 
-type Bucket = { start: Date; end: Date };
+export type Bucket = { start: Date; end: Date };
 
 // yyyy-mm-dd in server time, so the client doesn't shift it by its own timezone
-const localDate = (d: Date) =>
+export const localDate = (d: Date) =>
 	`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-function dailyBuckets(now: Date, days: number): Bucket[] {
+export function dailyBuckets(now: Date, days: number): Bucket[] {
 	const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
 	return Array.from({ length: days }, (_, i) => {
@@ -46,7 +46,7 @@ function dailyBuckets(now: Date, days: number): Bucket[] {
 	});
 }
 
-function weeklyBuckets(now: Date, weeks: number): Bucket[] {
+export function weeklyBuckets(now: Date, weeks: number): Bucket[] {
 	// weeks start on monday
 	const monday = new Date(
 		now.getFullYear(),
@@ -65,7 +65,7 @@ function weeklyBuckets(now: Date, weeks: number): Bucket[] {
 	});
 }
 
-function monthlyBuckets(now: Date, months: number): Bucket[] {
+export function monthlyBuckets(now: Date, months: number): Bucket[] {
 	return Array.from({ length: months }, (_, i) => {
 		const start = new Date(now.getFullYear(), now.getMonth() - (months - 1 - i), 1);
 		const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
