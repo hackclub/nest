@@ -61,12 +61,13 @@ const daysAgo = (now: Date, days: number) =>
 // itself for older containers that were never linked to a user
 const activity = (sinceDay: string) => sql`
 	with act as (
-		select coalesce('u:' || c.user_id, 'c:' || c.id::text) as who, s.day, 'ssh' as kind
+		select coalesce('u:' || c.user_id, 'c:' || c.id::text) as who, s.day, s.last_at as seen_at,
+			'ssh' as kind
 		from ssh_activity s
 		join containers c on c.id = s.container_id
 		where s.day >= ${sinceDay}
 		union all
-		select 'u:' || w.user_id, w.day, 'web'
+		select 'u:' || w.user_id, w.day, w.first_at, 'web'
 		from web_activity w
 		where w.day >= ${sinceDay}
 	)
@@ -87,11 +88,12 @@ const pick = (row: Record<string, number>, prefix: string): ActiveCounts => ({
 
 async function getActive(now: Date) {
 	const since = (days: number) => sql`day >= ${daysAgo(now, days)}`;
+	const last24h = sql`seen_at >= ${new Date(now.getTime() - DAY)}`;
 
 	const [row] = (await db.execute(sql`
 		${activity(daysAgo(now, DAU_DAYS - 1))}
 		select
-			${counts('today', since(0))},
+			${counts('today', last24h)},
 			${counts('week', since(6))},
 			${counts('month', since(DAU_DAYS - 1))}
 		from act
