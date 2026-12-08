@@ -4,7 +4,7 @@
 	import ShippersHero from '#lib/components/shippers-hero.svelte';
 	import ActivityChart from '#lib/components/activity-chart.svelte';
 	import EngagementFunnel from '#lib/components/engagement-funnel.svelte';
-	import SignupsChart from '#lib/components/signups-chart.svelte';
+	import ApplicationsChart from '#lib/components/applications-chart.svelte';
 	import UnifiedBreakdownChart from '#lib/components/unified-breakdown-chart.svelte';
 	import UnifiedHistoryChart from '#lib/components/unified-history-chart.svelte';
 	import UnifiedLastShippedChart from '#lib/components/unified-last-shipped-chart.svelte';
@@ -122,7 +122,7 @@
 	<h3 class="text-lg font-semibold tracking-tight">Activity</h3>
 
 	<div class="rounded-md border border-border p-4">
-		<SignupsChart signups={engagement.signups} />
+		<ApplicationsChart applications={engagement.applications} />
 	</div>
 
 	<div class="rounded-md border border-border p-4">
