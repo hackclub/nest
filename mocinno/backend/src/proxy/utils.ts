@@ -97,6 +97,11 @@ export type WSData = {
 	queue: (string | Buffer)[] | null;
 };
 
+const isClientCloseCode = (code: number) => code === 1000 || (code >= 3000 && code <= 4999);
+const isServerCloseCode = (code: number) =>
+	isClientCloseCode(code) ||
+	(code >= 1001 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006);
+
 export const wsHandlers: Bun.WebSocketHandler<WSData> = {
 	open(ws) {
 		const { backendWs } = ws.data;
@@ -106,7 +111,8 @@ export const wsHandlers: Bun.WebSocketHandler<WSData> = {
 		});
 		backendWs.addEventListener('close', (e) => {
 			try {
-				ws.close(e.code, e.reason);
+				if (isServerCloseCode(e.code)) ws.close(e.code, e.reason);
+				else ws.close();
 			} catch {
 				// Ignore
 			}
@@ -119,20 +125,12 @@ export const wsHandlers: Bun.WebSocketHandler<WSData> = {
 			}
 		});
 
-		if (backendWs.readyState === 1 && ws.data.queue) {
-			for (const m of ws.data.queue) backendWs.send(m);
+		const flush = () => {
+			for (const m of ws.data.queue ?? []) backendWs.send(m);
 			ws.data.queue = null;
-		} else if (backendWs.readyState === 0 && ws.data.queue) {
-			const q = ws.data.queue;
-			ws.data.queue = null;
-			backendWs.addEventListener(
-				'open',
-				() => {
-					for (const m of q) backendWs.send(m);
-				},
-				{ once: true }
-			);
-		}
+		};
+		if (backendWs.readyState === 1) flush();
+		else if (backendWs.readyState === 0) backendWs.addEventListener('open', flush, { once: true });
 	},
 
 	message(ws, message) {
@@ -146,7 +144,8 @@ export const wsHandlers: Bun.WebSocketHandler<WSData> = {
 
 	close(ws, code, reason) {
 		try {
-			ws.data.backendWs.close(code, reason);
+			if (isClientCloseCode(code)) ws.data.backendWs.close(code, reason);
+			else ws.data.backendWs.close();
 		} catch {
 			// Ignore
 		}

@@ -4,16 +4,15 @@
 	import ShippersHero from '#lib/components/shippers-hero.svelte';
 	import ActivityChart from '#lib/components/activity-chart.svelte';
 	import EngagementFunnel from '#lib/components/engagement-funnel.svelte';
+	import ApplicationsChart from '#lib/components/applications-chart.svelte';
 	import UnifiedBreakdownChart from '#lib/components/unified-breakdown-chart.svelte';
 	import UnifiedHistoryChart from '#lib/components/unified-history-chart.svelte';
 	import UnifiedLastShippedChart from '#lib/components/unified-last-shipped-chart.svelte';
-	import ParticipationChart from '#lib/components/project-participation-chart.svelte';
 
 	let { data } = $props();
 
 	const unified = $derived(data.unified);
 	const engagement = $derived(data.engagement);
-	const projectStats = $derived(data.projectStats);
 
 	const usersStale = $derived(unified.usersWithProjects - unified.usersRecent);
 	const usersNone = $derived(unified.totalUsers - unified.usersWithProjects);
@@ -123,84 +122,14 @@
 	<h3 class="text-lg font-semibold tracking-tight">Activity</h3>
 
 	<div class="rounded-md border border-border p-4">
+		<ApplicationsChart applications={engagement.applications} />
+	</div>
+
+	<div class="rounded-md border border-border p-4">
 		<ActivityChart daily={engagement.daily} />
 	</div>
 
 	<div class="rounded-md border border-border p-4">
 		<EngagementFunnel funnel={engagement.funnel} />
-	</div>
-
-	<Separator class="my-2" />
-	<h3 class="text-lg font-semibold tracking-tight">Projects</h3>
-	<p class="-mt-3 text-sm text-muted-foreground">
-		What people are running in their containers
-	</p>
-
-	<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-		<div class="rounded-md border border-border p-4">
-			<h4 class="text-sm font-medium text-muted-foreground">Total projects</h4>
-			<p class="text-2xl font-semibold">{projectStats.totalProjects.toLocaleString()}</p>
-		</div>
-		<div class="rounded-md border border-border p-4">
-			<h4 class="text-sm font-medium text-muted-foreground">Containers with a project</h4>
-			<p class="text-2xl font-semibold">
-				{projectStats.containersWithProjects.toLocaleString()}
-				<span class="text-sm font-normal text-muted-foreground"
-					>/ {projectStats.containersTotal.toLocaleString()}</span
-				>
-			</p>
-		</div>
-		<div class="rounded-md border border-border p-4">
-			<h4 class="text-sm font-medium text-muted-foreground">Avg. per user</h4>
-			<p class="text-2xl font-semibold">
-				{projectStats.containersWithProjects > 0
-					? (projectStats.totalProjects / projectStats.containersWithProjects).toFixed(1)
-					: '0'}
-			</p>
-		</div>
-		<div class="rounded-md border border-border p-4">
-			<h4 class="text-sm font-medium text-muted-foreground">Added last 7 days</h4>
-			<p class="text-2xl font-semibold">
-				{projectStats.addedLast7Days}
-				<span class="text-sm font-normal text-muted-foreground"
-					>/ {projectStats.addedLast30Days} in 30d</span
-				>
-			</p>
-		</div>
-	</div>
-
-	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-		<div class="rounded-md border border-border p-4">
-			<h4 class="mb-4 text-sm font-medium text-muted-foreground">Participation</h4>
-			<ParticipationChart
-				withProjects={projectStats.containersWithProjects}
-				withoutProjects={projectStats.containersWithoutProjects}
-			/>
-		</div>
-
-		<div class="rounded-md border border-border p-4">
-			<h4 class="mb-4 text-sm font-medium text-muted-foreground">Repository hosts</h4>
-			{#if projectStats.topHosts.length > 0}
-				{@const max = Math.max(...projectStats.topHosts.map((h) => h.total))}
-				<ul class="flex flex-col gap-2">
-					{#each projectStats.topHosts as host (host.host)}
-						<li class="flex items-center gap-3 text-sm">
-							<span class="w-32 shrink-0 truncate text-muted-foreground" title={host.host}>
-								{host.host}
-							</span>
-							<span class="h-2 flex-1 overflow-hidden rounded-sm bg-muted">
-								<span
-									class="block h-full rounded-sm"
-									style="width: {(host.total / max) * 100}%; background: var(--chart-2)"
-								></span>
-							</span>
-							<span class="w-8 shrink-0 text-end font-medium tabular-nums">{host.total}</span>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="text-sm text-muted-foreground">No projects yet.</p>
-			{/if}
-		</div>
 	</div>
 </div>

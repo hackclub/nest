@@ -2,6 +2,14 @@ import { gte, sql, sum, type SQL } from 'drizzle-orm';
 
 import { db, schema } from '@/db';
 import { localDay } from '@/ssh-activity';
+import {
+	type Bucket,
+	dailyBuckets,
+	localDate,
+	monthlyBuckets,
+	type UnifiedHistoryRange,
+	weeklyBuckets
+} from '@/unified';
 
 const DAY = 24 * 60 * 60 * 1000;
 const CACHE_MS = 5 * 60 * 1000;
@@ -27,12 +35,22 @@ export type Funnel = {
 // `either` counts a person once if they SSHed in, used the dashboard, or both
 export type ActiveCounts = { either: number; ssh: number; web: number };
 
+// per bucket (30d by day, 6m by week, 1y by month): applications submitted, and applications
+// approved (by review time, so an approval lands in the bucket it happened)
+export type ApplicationsPoint = {
+	start: string;
+	end: string;
+	applications: number;
+	approved: number;
+};
+
 export type EngagementStats = {
 	active: { today: ActiveCounts; week: ActiveCounts; month: ActiveCounts };
 	daily: ({ day: string } & ActiveCounts)[];
 	failures: { reason: string; count: number }[];
 	funnel: Record<FunnelRange, Funnel>;
 	medianReviewHours: number | null;
+	applications: Record<UnifiedHistoryRange, ApplicationsPoint[]>;
 	generatedAt: string;
 };
 
@@ -43,12 +61,13 @@ const daysAgo = (now: Date, days: number) =>
 // itself for older containers that were never linked to a user
 const activity = (sinceDay: string) => sql`
 	with act as (
-		select coalesce('u:' || c.user_id, 'c:' || c.id::text) as who, s.day, 'ssh' as kind
+		select coalesce('u:' || c.user_id, 'c:' || c.id::text) as who, s.day, s.last_at as seen_at,
+			'ssh' as kind
 		from ssh_activity s
 		join containers c on c.id = s.container_id
 		where s.day >= ${sinceDay}
 		union all
-		select 'u:' || w.user_id, w.day, 'web'
+		select 'u:' || w.user_id, w.day, w.first_at, 'web'
 		from web_activity w
 		where w.day >= ${sinceDay}
 	)
@@ -69,11 +88,12 @@ const pick = (row: Record<string, number>, prefix: string): ActiveCounts => ({
 
 async function getActive(now: Date) {
 	const since = (days: number) => sql`day >= ${daysAgo(now, days)}`;
+	const last24h = sql`seen_at >= ${new Date(now.getTime() - DAY)}`;
 
 	const [row] = (await db.execute(sql`
 		${activity(daysAgo(now, DAU_DAYS - 1))}
 		select
-			${counts('today', since(0))},
+			${counts('today', last24h)},
 			${counts('week', since(6))},
 			${counts('month', since(DAU_DAYS - 1))}
 		from act
@@ -159,6 +179,40 @@ async function getFunnel(since: Date | null): Promise<Funnel> {
 	return rows[0]!;
 }
 
+async function getApplicationsOverTime(
+	now: Date
+): Promise<Record<UnifiedHistoryRange, ApplicationsPoint[]>> {
+	const ranges: Record<UnifiedHistoryRange, Bucket[]> = {
+		'30d': dailyBuckets(now, 30),
+		'6m': weeklyBuckets(now, 26),
+		'1y': monthlyBuckets(now, 12)
+	};
+	const earliest = new Date(
+		Math.min(...Object.values(ranges).map((buckets) => buckets[0]!.start.getTime()))
+	);
+
+	const rows = (await db.execute(sql`
+		select created_at, case when status = 'approved' then reviewed_at end as approved_at
+		from applications
+		where created_at >= ${earliest} or (status = 'approved' and reviewed_at >= ${earliest})
+	`)) as { created_at: Date | string | null; approved_at: Date | string | null }[];
+	const ms = (d: Date | string | null) => (d == null ? null : new Date(d).getTime());
+	const applied = rows.map((r) => ms(r.created_at)).filter((t): t is number => t !== null);
+	const approved = rows.map((r) => ms(r.approved_at)).filter((t): t is number => t !== null);
+	const between = (list: number[], from: number, to: number) =>
+		list.filter((t) => t >= from && t < to).length;
+
+	const build = (buckets: Bucket[]) =>
+		buckets.map(({ start, end }) => ({
+			start: localDate(start),
+			end: localDate(end),
+			applications: between(applied, start.getTime(), end.getTime()),
+			approved: between(approved, start.getTime(), end.getTime())
+		}));
+
+	return { '30d': build(ranges['30d']), '6m': build(ranges['6m']), '1y': build(ranges['1y']) };
+}
+
 async function getMedianReviewHours(since: Date) {
 	const rows = (await db.execute(sql`
 		select percentile_cont(0.5) within group (
@@ -172,23 +226,32 @@ async function getMedianReviewHours(since: Date) {
 }
 
 export async function computeEngagementStats(now = new Date()): Promise<EngagementStats> {
-	const [active, daily, failureRows, funnelAll, funnel90, funnel30, medianReviewHours] =
-		await Promise.all([
-			getActive(now),
-			getDaily(now),
-			db
-				.select({
-					reason: schema.sshFailuresTable.reason,
-					count: sql<number>`${sum(schema.sshFailuresTable.count)}::int`
-				})
-				.from(schema.sshFailuresTable)
-				.where(gte(schema.sshFailuresTable.day, daysAgo(now, FAILURE_DAYS - 1)))
-				.groupBy(schema.sshFailuresTable.reason),
-			getFunnel(null),
-			getFunnel(new Date(now.getTime() - 90 * DAY)),
-			getFunnel(new Date(now.getTime() - 30 * DAY)),
-			getMedianReviewHours(new Date(now.getTime() - 30 * DAY))
-		]);
+	const [
+		active,
+		daily,
+		failureRows,
+		funnelAll,
+		funnel90,
+		funnel30,
+		medianReviewHours,
+		applications
+	] = await Promise.all([
+		getActive(now),
+		getDaily(now),
+		db
+			.select({
+				reason: schema.sshFailuresTable.reason,
+				count: sql<number>`${sum(schema.sshFailuresTable.count)}::int`
+			})
+			.from(schema.sshFailuresTable)
+			.where(gte(schema.sshFailuresTable.day, daysAgo(now, FAILURE_DAYS - 1)))
+			.groupBy(schema.sshFailuresTable.reason),
+		getFunnel(null),
+		getFunnel(new Date(now.getTime() - 90 * DAY)),
+		getFunnel(new Date(now.getTime() - 30 * DAY)),
+		getMedianReviewHours(new Date(now.getTime() - 30 * DAY)),
+		getApplicationsOverTime(now)
+	]);
 
 	return {
 		active,
@@ -196,6 +259,7 @@ export async function computeEngagementStats(now = new Date()): Promise<Engageme
 		failures: failureRows.sort((a, b) => b.count - a.count),
 		funnel: { all: funnelAll, '90d': funnel90, '30d': funnel30 },
 		medianReviewHours,
+		applications,
 		generatedAt: now.toISOString()
 	};
 }
