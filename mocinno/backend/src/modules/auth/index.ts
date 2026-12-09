@@ -54,7 +54,8 @@ export const oauthOptions: OAuthOptions<Scope[]> = {
 	consentPage: '/auth/consent',
 	resources: [`${APP_SECURE ? 'https' : 'http'}://${APP_DOMAIN}/api/mcp`],
 	clientRegistrationDefaultResources: [`${APP_SECURE ? 'https' : 'http'}://${APP_DOMAIN}/api/mcp`],
-	scopes: ['openid', 'profile', 'email', 'offline_access']
+	scopes: ['openid', 'profile', 'email', 'offline_access'],
+	allowPublicClientPrelogin: true
 };
 
 export const auth = betterAuth({

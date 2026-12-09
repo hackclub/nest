@@ -20,7 +20,7 @@
 					await navigation.complete;
 				});
 			} catch (e) {
-				if (e instanceof Error && e.name === 'AbortError') {
+				if (e instanceof Error && (e.name === 'AbortError' || e.name === 'InvalidStateError')) {
 					// Ignore AbortError
 				} else {
 					throw e;

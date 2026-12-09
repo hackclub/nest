@@ -4,11 +4,11 @@ This is an almost complete guide of how Nest is setup!
 
 ## Hardware
 
-Nest is running on two [Hetzner AX162-R dedis](https://www.hetzner.com/dedicated-rootserver/ax162-r/), and one [Hetzner AX41-NVMe dedi](https://www.hetzner.com/dedicated-rootserver/ax41-nvme/), all located in Helsinki, Finland.
+Nest is running on two [Hetzner AX162-2 dedis](https://www.hetzner.com/dedicated-rootserver/ax162/), two auction servers, and one [Hetzner AX41-NVMe dedi](https://www.hetzner.com/dedicated-rootserver/ax41-nvme/), all located in Helsinki, Finland.
 
 It runs with the following specs:
 
-AX162-R * 2:
+AX162-2 * 2 (prox-1 and prox-2):
 - AMD EPYC™ Genoa 9454P
 - 256GB DDR5 RAM
 - 2 x 1.92TB NVMe SSD (Datacenter Edition)
@@ -17,7 +17,16 @@ AX162-R * 2:
 AX41-NVMe * 1:
 - AMD Ryzen™ 5 3600
 - 64GB DDR4 RAM
-- 2 x 512 GB NVMe SSD
+- 2 x 512GB NVMe SSD
+- Gigabit internet
+
+Auction Server #1 (prox-3):
+To be filled once I get details about it - Laura
+
+Auction Server #2 (prox-4):
+- AMD Ryzen™ Threadripper 2950X
+- 128GB DDR4 RAM
+- 1 x 1TB SATA SSD
 - Gigabit internet
 
 ## Proxmox
