@@ -39,7 +39,7 @@ app.get(
 		return {
 			onOpen: async (event, ws) => {
 				if (!idString) {
-					ws.close(1008, 'Container ID is required.');
+					ws.close(1008, 'Container ID is required.\n');
 					return;
 				}
 
@@ -82,7 +82,7 @@ app.get(
 						});
 						sshClient.shell((err, stream) => {
 							if (err) {
-								ws.send(`Shell error: ${err.message}`);
+								ws.send(`Shell error: ${err.message}\n`);
 								closeWs(1011, 'Shell error');
 								sshClient.end();
 								return;
@@ -112,6 +112,7 @@ app.get(
 					})
 					.on('error', (err) => {
 						console.error('SSH connection error:', err);
+						if (ws.readyState === 1) ws.send('Failed to connect to container.\n');
 						closeWs(1011, 'SSH connection error');
 					})
 					.connect({
