@@ -50,7 +50,7 @@ const legacyOAuthCallback = (): BetterAuthPlugin => {
 };
 
 const appProtocol = APP_SECURE ? 'https' : 'http';
-const appHosts = ['nest.hackclub.com', APP_DOMAIN || ''];
+const appHosts = ['dashboard.hackclub.app', 'nest.hackclub.com', APP_DOMAIN || ''];
 
 export const appOrigins: string[] = appHosts.flatMap((host) => {
 	if (!host) return [];
