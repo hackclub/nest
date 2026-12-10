@@ -11,7 +11,8 @@ const SSH_FAILURE_REASONS = [
 	'suspended',
 	'start_failed',
 	'no_ip',
-	'config_error'
+	'config_error',
+	'terminal_failed'
 ] as const;
 
 export type SshFailureReason = (typeof SSH_FAILURE_REASONS)[number];

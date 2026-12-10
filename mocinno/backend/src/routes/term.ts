@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { db, schema } from '@/db';
 import * as files from '@/files';
 import { Client as SSHClient, type ClientChannel } from 'ssh2';
-import { recordSshLogin } from '@/ssh-activity';
+import { recordSshFailure, recordSshLogin } from '@/ssh-activity';
 import { appOrigins } from '@/modules/auth';
 
 const app = route.createApp();
@@ -80,6 +80,14 @@ app.get(
 				const closeWs = (code: number, reason: string) => {
 					if (ws.readyState === 1) ws.close(code, reason);
 				};
+				let failureRecorded = false;
+				const recordFailure = () => {
+					if (closed || failureRecorded) return;
+					failureRecorded = true;
+					recordSshFailure('terminal_failed').catch((err) => {
+						console.error('Failed to record SSH failure:', err);
+					});
+				};
 
 				sshClient
 					.on('ready', () => {
@@ -92,6 +100,7 @@ app.get(
 						});
 						sshClient.shell((err, stream) => {
 							if (err) {
+								recordFailure();
 								send(`Shell error: ${err.message}\n`);
 								closeWs(1011, 'Shell error');
 								sshClient.end();
@@ -127,6 +136,7 @@ app.get(
 					})
 					.on('error', (err) => {
 						console.error('SSH connection error:', err);
+						recordFailure();
 						send('Failed to connect to container.\n');
 						closeWs(1011, 'SSH connection error');
 					})
