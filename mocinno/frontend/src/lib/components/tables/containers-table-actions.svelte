@@ -1,16 +1,9 @@
-<script module>
-	export { booleanBadge };
-</script>
-
 <script lang="ts">
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import BadgeCheckIcon from '@lucide/svelte/icons/badge-check';
-	import BadgeXIcon from '@lucide/svelte/icons/badge-x';
 	import { refreshAll } from '$app/navigation';
 	import { getFlash } from 'sveltekit-flash-message';
 	import { page } from '$app/state';
@@ -38,36 +31,6 @@
 		suspendWorking = false;
 	};
 </script>
-
-{#snippet booleanBadge({
-	bool,
-	colorInverse = false,
-	trueText = 'Yes',
-	falseText = 'No'
-}: {
-	bool: boolean;
-	colorInverse?: boolean;
-	trueText?: string;
-	falseText?: string;
-})}
-	<Badge
-		variant="secondary"
-		class={colorInverse
-			? [
-					!bool && 'bg-lime-500 dark:bg-lime-600',
-					bool && 'bg-red-500 dark:bg-red-600',
-					'text-white'
-				]
-			: [
-					bool && 'bg-lime-500 dark:bg-lime-600',
-					!bool && 'bg-red-500 dark:bg-red-600',
-					'text-white'
-				]}
-	>
-		{#if bool}<BadgeCheckIcon />{:else}<BadgeXIcon />{/if}
-		{bool ? trueText : falseText}
-	</Badge>
-{/snippet}
 
 <Dialog.Root bind:open={suspendConfirm}>
 	<Dialog.Content class="sm:max-w-106.25">

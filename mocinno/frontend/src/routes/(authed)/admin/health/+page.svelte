@@ -11,7 +11,8 @@
 		start_failed: 'Container failed to start',
 		no_ip: 'Container has no IP',
 		lookup_error: 'Lookup error',
-		config_error: 'Container misconfigured'
+		config_error: 'Container misconfigured',
+		terminal_failed: 'Web terminal failed'
 	};
 
 	const failureTotal = $derived(data.failures.reduce((n, f) => n + f.count, 0));

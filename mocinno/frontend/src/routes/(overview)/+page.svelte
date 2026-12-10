@@ -213,11 +213,10 @@
             \\  __      Uptime: ${sysInfo.uptime}
               / _)     Packages: ${sysInfo.packages}
      _.----._/ /       Shell: ${sysInfo.shell}
-    /         /        Resolution: ${sysInfo.resolution}
- __/ (| | (  |         Terminal: ${sysInfo.terminal}
-/__.-'|_|--|_|         CPU: ${sysInfo.cpu}
-                       GPU: ${sysInfo.gpu}
-                       Memory: ${sysInfo.memory}
+    /         /        Terminal: ${sysInfo.terminal}
+ __/ (| | (  |         CPU: ${sysInfo.cpu}
+/__.-'|_|--|_|         Memory: ${sysInfo.memory}
+                       
 `}
           </pre>
 			{/if}

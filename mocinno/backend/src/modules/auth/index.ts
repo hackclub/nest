@@ -1,6 +1,9 @@
 import { betterAuth } from 'better-auth/minimal';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
-import { bearer, genericOAuth } from 'better-auth/plugins';
+import { bearer, genericOAuth, jwt } from 'better-auth/plugins';
+import { cimd } from '@better-auth/cimd';
+import { oauthProvider, type OAuthOptions, type Scope } from '@better-auth/oauth-provider';
+import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { createAuthMiddleware } from 'better-auth/api';
 import { db, schema } from '@/db';
 import { eq } from 'drizzle-orm';
@@ -46,11 +49,43 @@ const legacyOAuthCallback = (): BetterAuthPlugin => {
 	};
 };
 
+const appProtocol = APP_SECURE ? 'https' : 'http';
+const appHosts = ['dashboard.hackclub.app', 'nest.hackclub.com', APP_DOMAIN || ''];
+
+export const appOrigins: string[] = appHosts.flatMap((host) => {
+	if (!host) return [];
+	try {
+		return [new URL(`${appProtocol}://${host}`).origin];
+	} catch {
+		return [];
+	}
+});
+
+export function appOriginForRequest(req: Request): string | null {
+	const host = req.headers.get('host') ?? new URL(req.url).host;
+	try {
+		const origin = new URL(`${appProtocol}://${host}`).origin;
+		return appOrigins.includes(origin) ? origin : null;
+	} catch {
+		return null;
+	}
+}
+
+export const oauthOptions: OAuthOptions<Scope[]> = {
+	loginPage: '/auth/login',
+	consentPage: '/auth/consent',
+	resources: appOrigins.map((origin) => `${origin}/api/mcp`),
+	clientRegistrationDefaultResources: appOrigins.map((origin) => `${origin}/api/mcp`),
+	scopes: ['openid', 'profile', 'email', 'offline_access'],
+	allowPublicClientPrelogin: true
+};
+
 export const auth = betterAuth({
 	secret: ENCRYPTION_KEY,
+	disabledPaths: ['/token'],
 	baseURL: {
-		allowedHosts: ['dashboard.hackclub.app', 'nest.hackclub.com', APP_DOMAIN || ''],
-		protocol: APP_SECURE ? 'https' : 'http'
+		allowedHosts: appHosts,
+		protocol: appProtocol
 	},
 	database: drizzleAdapter(db, {
 		provider: 'pg',
@@ -92,6 +127,12 @@ export const auth = betterAuth({
 					})
 				}
 			]
+		}),
+		jwt({ disableSettingJwtHeader: true }),
+		oauthProvider(oauthOptions),
+		cimd({
+			fetchClientMetadataResource,
+			metadataProfile: 'mcp-2026-07-28'
 		}),
 		legacyOAuthCallback()
 	],

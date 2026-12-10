@@ -1,7 +1,8 @@
-import { createColumnHelper, renderComponent, renderSnippet } from '@tanstack/svelte-table';
+import { createColumnHelper, renderComponent } from '@tanstack/svelte-table';
 import type { DataTableFeatures } from './admin-table-features.js';
 import { type RouterOutput } from '#lib/trpc.js';
-import ContainersTableActions, { booleanBadge } from './containers-table-actions.svelte';
+import booleanBadge from '#lib/components/boolean-badge.svelte';
+import ContainersTableActions from './containers-table-actions.svelte';
 
 const columnHelper = createColumnHelper<
 	DataTableFeatures,
@@ -17,7 +18,7 @@ export const columns = columnHelper.columns([
 	}),
 	columnHelper.accessor('suspended', {
 		cell: ({ row }) => {
-			return renderSnippet(booleanBadge, { bool: row.original.suspended, colorInverse: true });
+			return renderComponent(booleanBadge, { bool: row.original.suspended, colorInverse: true });
 		},
 		header: 'Suspended'
 	}),

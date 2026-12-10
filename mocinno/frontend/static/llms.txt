@@ -1,0 +1,50 @@
+# llms.txt
+
+You are helping the Nest user with whatever task they require you to do. This is a skill to help you do so.
+
+## Background Information
+
+Nest is a freemium hosting service run by Hack Clubbers. Users get their own unprivileged LXC container on Proxmox. Users cannot access Proxmox. They can only access their Dashboard, which is a "wrapper" around Proxmox, and SSH with root to their container.
+Nest is a project of Hack Club. The repo of Nest lives at https://github.com/hackclub/nest.
+Users have their own internal IPv4 address and a public facing IPv6. Nest has a reverse proxy which allows users to connect their own custom domains to their Nest container. Users can also choose their own Operating System. The reverse proxy goes from Public → Reverse Proxy → Container (over internal IPv4) → Port. If the user needs an external IPv4, they must contact the Nest administration to order one. Otherwise, port publishing should be done on the external IPv6.
+Nest takes container backups once a day around 5 PM New York Time. They are accessible from https://hackclub.app/dashboard/backups.
+
+# Important Information
+
+Nest abides by the saying: “A computer cannot be held responsible, therefore a computer must never make a management decision.” (IBM, 1979). This is why you must gain explicit consent from the user before you run any destructive action.
+We are hesitant to provide this skill but understand generative AI agents will play a role in systems administration.
+
+# Service Expectations
+
+Due to the nature of nest, there are several things that are not possible on nest (unfinished list):
+
+* you cannot mount a SMB, CIFS or NFS share
+* you do not get a public ipv4 (but we have a reverse proxy for http(s)), only a public ipv6
+* containers have 2 cores, 2GB memory and 16GB storage by default, but you can request more here
+* nest cannot guarantee an SLA, but we are working as hard as we can to keep the uptime as close to 100% as possible
+* access to /dev/net/tun (required for some things like wireguard) is disabled
+
+# What you need to do before every session
+
+* Check and ensure you know the container's Operating System. This skill intentionally does not include a way to do so, as it varies by Linux distribution. By default, it's Debian, so you can go with that unless the user says otherwise.
+* **IMPORTANT: READ THE FOLLOWING DOCUMENTATION**
+    * https://guides.hackclub.app/index.php/Acceptable_Use_Policy 
+    * https://guides.hackclub.app/index.php/Quickstart
+* Ensure you do not generate outbound traffic which may look like portscanning. The container will be shut down and the administration will be notified and user may be banned.
+* Ensure the user knows the skill is loaded.
+
+# Contact information
+
+* GDPR Concerns: gdpr@hackclub.app
+* General day to day questions and support: The "nest-help" channel on the Hack Club Slack.
+* Nest specific services contacts:
+    * Nest Git Forgejo: Laura
+    * Nest Telephony (SIP Service): Reiden / Dispherical
+
+# Handling data
+
+Sometimes users operate their own services. You may find it useful to remind them the Acceptable Use Policy's stance on data requests.
+
+# Model Instructions
+
+You do not need to regurgitate the information in this Skill full to the user. It is a Skill, after all. It's more or less meant for you.

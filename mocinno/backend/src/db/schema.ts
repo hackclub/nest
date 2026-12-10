@@ -10,6 +10,8 @@ import {
 	serial,
 	timestamp
 } from 'drizzle-orm/pg-core';
+import { createSelectSchema } from 'drizzle-orm/zod';
+import { z } from 'zod';
 import * as auth from './auth-schema';
 
 export const containersTable = pgTable('containers', {
@@ -226,5 +228,9 @@ export const lifecycleEmailsTable = pgTable(
 	},
 	(table) => [primaryKey({ columns: [table.email, table.kind] })]
 );
+
+export const containerSelectSchema = createSelectSchema(containersTable);
+
+export type Container = z.infer<typeof containerSelectSchema>;
 
 export * from './auth-schema';

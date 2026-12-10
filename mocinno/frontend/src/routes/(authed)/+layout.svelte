@@ -35,7 +35,8 @@
 
 <div class="[--header-height:calc(--spacing(14))]">
 	<SiteHeader admin={data.admin} viewer={data.viewer} />
-	<div class="mx-auto flex w-full max-w-4xl flex-1 flex-col py-4 md:px-0">
+	<!-- mx-auto flex w-full max-w-4xl flex-1 flex-col py-4 md:px-0 -->
+	<div class="mx-auto flex w-full flex-1 flex-col gap-4 p-4 py-4 pt-0 md:px-0">
 		{#if $flash}
 			{#if !Array.isArray($flash)}
 				{@const message = $flash.message}

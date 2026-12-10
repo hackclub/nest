@@ -7,6 +7,7 @@
 	import type { RouterOutput } from '#lib/trpc.js';
 
 	type TabType = 'Specs' | 'Linux' | 'Community';
+	type NodeSpecs = Array<{ Icon: typeof CPU; title: string; desc: string }>;
 
 	const tabContent: Record<TabType, Snippet> = {
 		Specs: specsContent,
@@ -14,28 +15,74 @@
 		Community: communityContent
 	};
 
-	const specsItems: Array<{ Icon: typeof CPU; title: string; desc: string }> = [
-		{
-			Icon: CPU,
-			title: 'Processor',
-			desc: 'AMD EPYC™ Genoa 9454P (48 cores, 96 threads)'
-		},
-		{
-			Icon: Memory,
-			title: 'Memory',
-			desc: '256 GB DDR5 ECC RAM'
-		},
-		{
-			Icon: Drive,
-			title: 'Storage',
-			desc: '2x 1.92 TB NVMe SSD'
-		},
-		{
-			Icon: Network,
-			title: 'Network',
-			desc: '1 Gbps, IPv4 & IPv6'
-		}
-	];
+	const specsItems: Record<string, NodeSpecs> = {
+		'ax162-2': [
+			{
+				Icon: CPU,
+				title: 'Processor',
+				desc: 'AMD EPYC™ Genoa 9454P (48 cores, 96 threads)'
+			},
+			{
+				Icon: Memory,
+				title: 'Memory',
+				desc: '256 GB DDR5 ECC RAM'
+			},
+			{
+				Icon: Drive,
+				title: 'Storage',
+				desc: '2x 1.92 TB NVMe SSD'
+			},
+			{
+				Icon: Network,
+				title: 'Network',
+				desc: '1 Gbps, IPv4 & IPv6'
+			}
+		],
+		'auction-1': [
+			{
+				Icon: CPU,
+				title: 'Processor',
+				desc: 'AMD Ryzen™ 7 7700'
+			},
+			{
+				Icon: Memory,
+				title: 'Memory',
+				desc: '128 GB DDR5 ECC RAM'
+			},
+			{
+				Icon: Drive,
+				title: 'Storage',
+				desc: '2x 1 TB NVMe SSD'
+			},
+			{
+				Icon: Network,
+				title: 'Network',
+				desc: '1 Gbps, IPv4 & IPv6'
+			}
+		],
+		'auction-2': [
+			{
+				Icon: CPU,
+				title: 'Processor',
+				desc: 'AMD Ryzen™ Threadripper 2950X'
+			},
+			{
+				Icon: Memory,
+				title: 'Memory',
+				desc: '128 GB DDR4 ECC RAM'
+			},
+			{
+				Icon: Drive,
+				title: 'Storage',
+				desc: '1x 1 TB SATA SSD'
+			},
+			{
+				Icon: Network,
+				title: 'Network',
+				desc: '1 Gbps, IPv4 & IPv6'
+			}
+		]
+	};
 
 	let activeTab = $state<TabType>('Specs');
 
@@ -59,8 +106,44 @@
 	let { stats }: { stats: RouterOutput['getStats'] | null } = $props();
 </script>
 
+{#snippet prettySpecs(node: string)}
+	{#each specsItems[node] as spec (spec.title)}
+		<div class="flex items-center">
+			<spec.Icon class="mr-3 text-3xl text-primary sm:text-4xl" />
+			<div>
+				<div class="text-sm font-medium">{spec.title}</div>
+				<div class="text-xs text-muted-foreground">{spec.desc}</div>
+			</div>
+		</div>
+	{/each}
+{/snippet}
+
 {#snippet specsContent()}
 	<div class="flex flex-col items-start gap-6">
+		<div class="mt-4 text-sm">
+			<p>
+				Nest runs on two
+				<a
+					href="https://www.hetzner.com/dedicated-rootserver/ax162/"
+					class="text-primary hover:underline"
+				>
+					Hetzner AX162-2
+				</a>
+				and two
+				<a href="https://www.hetzner.com/sb/" class="text-primary hover:underline">
+					Hetzner Auction
+				</a> dedicated servers, located in Helsinki, Finland. It uses Proxmox VE 9 and is hosting the
+				LXC containers for all users, nest infra stuff is running on another dedi.
+			</p>
+			<p class="mt-2">
+				<a
+					href="https://github.com/hackclub/nest/blob/main/SETUP.md"
+					class="text-primary hover:underline"
+				>
+					Read more about Nest&apos;s technical setup on GitHub
+				</a>
+			</p>
+		</div>
 		<pre
 			class="mb-4 w-full scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-900 overflow-x-auto text-xs text-primary sm:w-1/3">
       {`
@@ -71,37 +154,17 @@
 |_| |_|\\___||___/\\__|
 `}
     </pre>
+		<h3 class="text-lg font-semibold">AX162-2 * 2 (prox-1 and prox-2):</h3>
 		<div class="grid w-full grid-cols-1 gap-6 sm:grid-cols-2">
-			{#each specsItems as spec (spec.title)}
-				<div class="flex items-center">
-					<spec.Icon class="mr-3 text-3xl text-primary sm:text-4xl" />
-					<div>
-						<div class="text-sm font-medium">{spec.title}</div>
-						<div class="text-xs text-muted-foreground">{spec.desc}</div>
-					</div>
-				</div>
-			{/each}
+			{@render prettySpecs('ax162-2')}
 		</div>
-		<div class="mt-4 text-sm">
-			<p>
-				Nest runs on two
-				<a
-					href="https://www.hetzner.com/dedicated-rootserver/ax162-r/"
-					class="text-primary hover:underline"
-				>
-					Hetzner AX162-R
-				</a>
-				dedicated servers, located in Helsinki, Finland. It uses Proxmox VE 9 and is hosting the LXC containers
-				for all users, nest infra stuff is running on another dedi.
-			</p>
-			<p class="mt-2">
-				<a
-					href="https://github.com/hackclub/nest/blob/main/SETUP.md"
-					class="text-primary hover:underline"
-				>
-					Read more about Nest&apos;s technical setup on GitHub
-				</a>
-			</p>
+		<h3 class="text-lg font-semibold">Auction Server #1 (prox-3):</h3>
+		<div class="grid w-full grid-cols-1 gap-6 sm:grid-cols-2">
+			{@render prettySpecs('auction-1')}
+		</div>
+		<h3 class="text-lg font-semibold">Auction Server #2 (prox-4):</h3>
+		<div class="grid w-full grid-cols-1 gap-6 sm:grid-cols-2">
+			{@render prettySpecs('auction-2')}
 		</div>
 	</div>
 {/snippet}
@@ -155,15 +218,17 @@
 	<p class="mb-8 max-w-4xl text-center text-lg 2xl:text-xl">
 		Nest is two
 		<a
-			href="https://www.hetzner.com/dedicated-rootserver/ax162-r/"
+			href="https://www.hetzner.com/dedicated-rootserver/ax162/"
 			class="text-primary hover:underline"
 		>
-			Hetzner AX162-R
+			Hetzner AX162-2
 		</a>
+		and two
+		<a href="https://www.hetzner.com/sb/" class="text-primary hover:underline"> Hetzner Auction </a>
 		dedicated servers, located in Helsinki, Finland. Users each get a
 		<span class="italic">LXC container</span> on one of the server.
 	</p>
-	<div class="w-11/12 overflow-hidden rounded-lg bg-muted/80 shadow-lg 2xl:max-w-7xl">
+	<div class="w-11/12 overflow-hidden rounded-lg bg-muted/30 shadow-lg 2xl:max-w-7xl">
 		<div class="flex flex-wrap border-b border-chart-3/40">
 			{#each Object.keys(tabContent) as tab (tab)}
 				<button
@@ -179,13 +244,13 @@
 			{/each}
 		</div>
 		<div
-			class="relative h-100 scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-900 overflow-hidden p-4 sm:h-125 sm:p-6"
+			class="relative h-100 scrollbar-thin scrollbar-thumb-muted/90 scrollbar-track-muted/20 overflow-hidden p-4 sm:h-125 sm:p-6"
 		>
 			<div class="shellText mb-4 font-mono text-green-400">
 				<span class="text-blue-400">nest@hackclub:~$</span> cat
 				{activeTab?.toLowerCase()}.txt
 			</div>
-			<div class="tabContent">
+			<div class="tabContent h-full w-full overflow-y-auto pb-8">
 				{@render tabContent[activeTab]?.()}
 			</div>
 		</div>

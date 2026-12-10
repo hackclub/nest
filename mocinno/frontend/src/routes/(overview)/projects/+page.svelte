@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Head from '#lib/components/head.svelte';
 	import ProjectCard from '#lib/components/projectCard.svelte';
+	import { resolve } from '$app/paths';
 	import { getProjects, type Project } from '../data.remote';
 
 	let projects = $state<Project[]>(await getProjects());
@@ -36,10 +37,10 @@
 				categories/
 			</button>
 			<a
-				href="https://airtable.com/appn7WTuXlxFRrQFb/shr60ela2ZHdEDwQf"
+				href={resolve('/(authed)/dashboard/projects')}
 				class="rounded bg-muted px-3 py-1 text-sm text-foreground transition-colors hover:bg-accent/40"
 			>
-				register_project.sh
+				register_project.sh (won't show up here until something is worked out for showcase)
 			</a>
 		</div>
 		{#if selectedCategory === 'All'}
