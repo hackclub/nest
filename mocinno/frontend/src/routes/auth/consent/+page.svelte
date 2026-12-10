@@ -8,11 +8,13 @@
 </script>
 
 {#snippet clientLabel()}
-	{data.oauthClient.client_name}{#if data.redirectHost}
-		(<span class="font-mono">{data.redirectHost}</span>){/if}
+	{data.oauthClient.client_name}
+	{#if data.redirectHost}
+		(<span class="font-mono">{data.redirectHost}</span>)
+	{/if}
 {/snippet}
 
-<Head title="Authorize" />
+<Head title="Authorize {data.oauthClient.client_name} ({data.redirectHost})" />
 
 <div class="flex flex-col items-center gap-1 text-center">
 	<h1 class="text-2xl font-bold">Continue to {@render clientLabel()}?</h1>
