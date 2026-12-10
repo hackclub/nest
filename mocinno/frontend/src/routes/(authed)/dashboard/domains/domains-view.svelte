@@ -105,8 +105,8 @@
 						</Alert.Description>
 					</Alert.Root>
 				{/if}
-				<div class="flex items-start gap-x-4">
-					<div class="mb-2 grid w-64 gap-3 space-y-1">
+				<div class="flex flex-col items-start gap-x-4 md:flex-row">
+					<div class="mb-2 grid w-full gap-3 space-y-1 md:w-64">
 						<Form.Field {form} name="domain">
 							<Form.Control>
 								{#snippet children({ props })}
@@ -117,7 +117,7 @@
 							<Form.FieldErrors />
 						</Form.Field>
 					</div>
-					<div class="mb-2 grid flex-1 gap-3 space-y-1">
+					<div class="mb-2 grid w-full flex-1 gap-3 space-y-1 md:w-auto">
 						<Form.Field {form} name="proxy">
 							<Form.Control>
 								{#snippet children({ props })}
@@ -128,16 +128,16 @@
 							<Form.FieldErrors />
 						</Form.Field>
 					</div>
-				</div></Card.Content
-			>
-			<Card.Footer class="flex w-full items-center gap-2">
-				<span
-					>You'll need to point your domain to {container?.username}.hackclub.app to use this!</span
-				>
-				<Form.Button class="w-full sm:ms-auto sm:w-auto" disabled={$submitting}
-					>{#if $submitting}<Spinner />
-					{/if} Add Domain</Form.Button
-				>
+				</div>
+			</Card.Content>
+			<Card.Footer class="flex w-full flex-col items-center gap-2 md:flex-row">
+				<span>
+					You'll need to point your domain to {container?.username}.hackclub.app to use this!
+				</span>
+				<Form.Button class="w-full sm:ms-auto sm:w-auto" disabled={$submitting}>
+					{#if $submitting}<Spinner />
+					{/if} Add Domain
+				</Form.Button>
 			</Card.Footer>
 		</form>
 	</Card.Root>

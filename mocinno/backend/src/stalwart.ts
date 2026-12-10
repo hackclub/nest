@@ -51,14 +51,19 @@ async function jmap(methodCalls: JmapCall[]): Promise<JmapCall[]> {
 }
 
 export async function getEmailAccount(username: string) {
-	const [[, res]] = await jmap([
-		['x:Account/query', { filter: { name: username, domainId: await getDomainId() } }, 'c1']
-	]);
+	try {
+		const [[, res]] = await jmap([
+			['x:Account/query', { filter: { name: username, domainId: await getDomainId() } }, 'c1']
+		]);
 
-	const { ids } = res as { ids: string[] };
-	if (!ids?.length) return null;
+		const { ids } = res as { ids: string[] };
+		if (!ids?.length) return null;
 
-	return { id: ids[0], address: `${username}@${STALWART_MAIL_DOMAIN}` };
+		return { id: ids[0], address: `${username}@${STALWART_MAIL_DOMAIN}` };
+	} catch (err) {
+		console.error('Error fetching email account:', err);
+		return null;
+	}
 }
 
 export async function createEmailAccount(username: string) {

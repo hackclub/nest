@@ -245,14 +245,14 @@
 							<Form.FieldErrors />
 						</Form.Field>
 					</div>
-				</div></Card.Content
-			>
-			<Card.Footer class="flex w-full items-center gap-2">
+				</div>
+			</Card.Content>
+			<Card.Footer class="flex w-full flex-col items-center gap-2 md:flex-row">
 				<span>All three fields are required, and must match what you ship for a YSWS exactly.</span>
-				<Form.Button class="w-full sm:ms-auto sm:w-auto" disabled={$submitting}
-					>{#if $submitting}<Spinner />
-					{/if} Add Project</Form.Button
-				>
+				<Form.Button class="w-full sm:ms-auto sm:w-auto" disabled={$submitting}>
+					{#if $submitting}<Spinner />
+					{/if} Add Project
+				</Form.Button>
 			</Card.Footer>
 		</form>
 	</Card.Root>

@@ -46,7 +46,7 @@
 						status === 'success'
 							? 'border-primary/40 bg-primary/10'
 							: 'border-destructive/40 bg-destructive/10',
-						'mb-4 self-start rounded-xl border shadow-sm'
+						'mx-auto my-4 mb-4 flex w-full max-w-4xl flex-1 self-start rounded-xl border shadow-sm'
 					]}
 				>
 					<Alert.Description

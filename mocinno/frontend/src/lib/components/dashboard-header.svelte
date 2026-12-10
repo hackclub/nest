@@ -5,10 +5,50 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { getContainerContext } from '#lib/user.js';
 	import { page } from '$app/state';
+	import MenuIcon from '@lucide/svelte/icons/menu';
+	import type { ResolvedPathname } from '$app/types';
 
 	let { admin, viewer }: { admin: boolean; viewer: boolean } = $props();
+	let isMobileNavOpen = $state(false);
 
 	const container = getContainerContext();
+
+	type NavigationItem = { label: string; href: ResolvedPathname };
+
+	const navigationItems = $derived.by((): NavigationItem[] => {
+		if (container() && !page.url.pathname.startsWith('/admin')) {
+			return [
+				{ label: 'Dashboard', href: resolve('/(authed)/dashboard') },
+				{ label: 'Terminal', href: resolve('/(authed)/dashboard/terminal') },
+				{ label: 'Domains', href: resolve('/(authed)/dashboard/domains') },
+				{ label: 'Keys', href: resolve('/(authed)/dashboard/keys') },
+				{ label: 'Email', href: resolve('/(authed)/dashboard/email') },
+				{ label: 'Projects', href: resolve('/(authed)/dashboard/projects') },
+				{ label: 'Backups', href: resolve('/(authed)/dashboard/backups') }
+			];
+		}
+
+		if (page.url.pathname.startsWith('/admin')) {
+			return [
+				{ label: 'Stats', href: resolve('/(authed)/admin') },
+				...(admin
+					? [
+							{ label: 'Applications', href: resolve('/(authed)/admin/applications') },
+							{ label: 'Invites', href: resolve('/(authed)/admin/invites') },
+							{ label: 'Containers', href: resolve('/(authed)/admin/containers') },
+							{ label: 'Lifecycle', href: resolve('/(authed)/admin/lifecycle') },
+							{ label: 'Usage', href: resolve('/(authed)/admin/usage') },
+							{ label: 'Projects', href: resolve('/(authed)/admin/projects') },
+							{ label: 'Health', href: resolve('/(authed)/admin/health') }
+						]
+					: []),
+				{ label: 'Unified', href: resolve('/(authed)/admin/unified') },
+				{ label: 'Engagement', href: resolve('/(authed)/admin/engagement') }
+			];
+		}
+
+		return [{ label: 'Apply', href: resolve('/(authed)/application') }];
+	});
 </script>
 
 <header class="sticky top-0 z-50 flex w-full items-center border-b bg-background">
@@ -16,204 +56,33 @@
 		<span class="font-bold">
 			{page.url.pathname.startsWith('/admin') ? (admin ? 'Nest Admin' : 'Nest Stats') : 'Nest'}
 		</span>
-		<NavigationMenu.Root>
+		<div class="ms-auto flex w-auto md:hidden">
+			<button
+				type="button"
+				class="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+				aria-label="Toggle navigation menu"
+				aria-expanded={isMobileNavOpen}
+				aria-controls="dashboard-mobile-navigation"
+				onclick={() => (isMobileNavOpen = !isMobileNavOpen)}
+			>
+				<MenuIcon aria-hidden="true" />
+				Menu
+			</button>
+		</div>
+		<NavigationMenu.Root class="hidden md:flex">
 			<NavigationMenu.List>
-				{#if container() && !page.url.pathname.startsWith('/admin')}
+				{#each navigationItems as item (item.href)}
 					<NavigationMenu.Item>
 						<NavigationMenu.Link>
 							{#snippet child()}
-								<a href={resolve('/(authed)/dashboard')} class={navigationMenuTriggerStyle()}>
-									Dashboard
-								</a>
+								<a href={item.href} class={navigationMenuTriggerStyle()}>{item.label}</a>
 							{/snippet}
 						</NavigationMenu.Link>
 					</NavigationMenu.Item>
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a
-									href={resolve('/(authed)/dashboard/terminal')}
-									class={navigationMenuTriggerStyle()}
-								>
-									Terminal
-								</a>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a
-									href={resolve('/(authed)/dashboard/domains')}
-									class={navigationMenuTriggerStyle()}
-								>
-									Domains
-								</a>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a href={resolve('/(authed)/dashboard/keys')} class={navigationMenuTriggerStyle()}>
-									Keys
-								</a>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a href={resolve('/(authed)/dashboard/email')} class={navigationMenuTriggerStyle()}>
-									Email
-								</a>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a
-									href={resolve('/(authed)/dashboard/projects')}
-									class={navigationMenuTriggerStyle()}
-								>
-									Projects
-								</a>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a
-									href={resolve('/(authed)/dashboard/backups')}
-									class={navigationMenuTriggerStyle()}
-								>
-									Backups
-								</a>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-				{:else if page.url.pathname.startsWith('/admin')}
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a href={resolve('/(authed)/admin')} class={navigationMenuTriggerStyle()}>Stats</a>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-					{#if admin}
-						<NavigationMenu.Item>
-							<NavigationMenu.Link>
-								{#snippet child()}
-									<a
-										href={resolve('/(authed)/admin/applications')}
-										class={navigationMenuTriggerStyle()}
-									>
-										Applications
-									</a>
-								{/snippet}
-							</NavigationMenu.Link>
-						</NavigationMenu.Item>
-						<NavigationMenu.Item>
-							<NavigationMenu.Link>
-								{#snippet child()}
-									<a href={resolve('/(authed)/admin/invites')} class={navigationMenuTriggerStyle()}>
-										Invites
-									</a>
-								{/snippet}
-							</NavigationMenu.Link>
-						</NavigationMenu.Item>
-						<NavigationMenu.Item>
-							<NavigationMenu.Link>
-								{#snippet child()}
-									<a
-										href={resolve('/(authed)/admin/containers')}
-										class={navigationMenuTriggerStyle()}
-									>
-										Containers
-									</a>
-								{/snippet}
-							</NavigationMenu.Link>
-						</NavigationMenu.Item>
-						<NavigationMenu.Item>
-							<NavigationMenu.Link>
-								{#snippet child()}
-									<a
-										href={resolve('/(authed)/admin/lifecycle')}
-										class={navigationMenuTriggerStyle()}
-									>
-										Lifecycle
-									</a>
-								{/snippet}
-							</NavigationMenu.Link>
-						</NavigationMenu.Item>
-						<NavigationMenu.Item>
-							<NavigationMenu.Link>
-								{#snippet child()}
-									<a href={resolve('/(authed)/admin/usage')} class={navigationMenuTriggerStyle()}>
-										Usage
-									</a>
-								{/snippet}
-							</NavigationMenu.Link>
-						</NavigationMenu.Item>
-						<NavigationMenu.Item>
-							<NavigationMenu.Link>
-								{#snippet child()}
-									<a
-										href={resolve('/(authed)/admin/projects')}
-										class={navigationMenuTriggerStyle()}
-									>
-										Projects
-									</a>
-								{/snippet}
-							</NavigationMenu.Link>
-						</NavigationMenu.Item>
-						<NavigationMenu.Item>
-							<NavigationMenu.Link>
-								{#snippet child()}
-									<a href={resolve('/(authed)/admin/health')} class={navigationMenuTriggerStyle()}>
-										Health
-									</a>
-								{/snippet}
-							</NavigationMenu.Link>
-						</NavigationMenu.Item>
-					{/if}
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a href={resolve('/(authed)/admin/unified')} class={navigationMenuTriggerStyle()}>
-									Unified
-								</a>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a
-									href={resolve('/(authed)/admin/engagement')}
-									class={navigationMenuTriggerStyle()}
-								>
-									Engagement
-								</a>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-				{:else}
-					<NavigationMenu.Item>
-						<NavigationMenu.Link>
-							{#snippet child()}
-								<a href={resolve('/(authed)/application')} class={navigationMenuTriggerStyle()}>
-									Apply
-								</a>
-							{/snippet}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-				{/if}
+				{/each}
 			</NavigationMenu.List>
 		</NavigationMenu.Root>
-		<div class="w-full sm:ms-auto sm:w-auto">
+		<div class="hidden w-full md:ms-auto md:flex md:w-auto">
 			{#if !page.url.pathname.startsWith('/admin')}
 				<Button href={resolve('/(authed)/settings')} class="cursor-pointer">Theme</Button>
 				{#if admin}
@@ -230,6 +99,63 @@
 			{/if}
 		</div>
 	</div>
+	{#if isMobileNavOpen}
+		<nav
+			id="dashboard-mobile-navigation"
+			aria-label="Mobile navigation"
+			class="absolute inset-x-0 top-full z-50 border-b bg-background p-4 shadow-lg md:hidden"
+		>
+			<ul class="flex flex-col gap-1">
+				{#each navigationItems as item (item.href)}
+					<li>
+						<a
+							href={item.href}
+							class="block rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+							onclick={() => (isMobileNavOpen = false)}
+						>
+							{item.label}
+						</a>
+					</li>
+				{/each}
+			</ul>
+			<div class="mt-3 flex flex-col gap-2 border-t pt-3">
+				{#if !page.url.pathname.startsWith('/admin')}
+					<Button
+						href={resolve('/(authed)/settings')}
+						onclick={() => (isMobileNavOpen = false)}
+						class="w-full justify-start"
+					>
+						Theme
+					</Button>
+					{#if admin}
+						<Button
+							href={resolve('/(authed)/admin')}
+							onclick={() => (isMobileNavOpen = false)}
+							class="w-full justify-start"
+						>
+							<span class="rainbow-text">Admin Panel</span>
+						</Button>
+					{:else if viewer}
+						<Button
+							href={resolve('/(authed)/admin')}
+							onclick={() => (isMobileNavOpen = false)}
+							class="w-full justify-start"
+						>
+							<span class="rainbow-text">Stats Panel</span>
+						</Button>
+					{/if}
+				{:else}
+					<Button
+						href={resolve('/(authed)/dashboard')}
+						onclick={() => (isMobileNavOpen = false)}
+						class="w-full justify-start"
+					>
+						Back to Dashboard
+					</Button>
+				{/if}
+			</div>
+		</nav>
+	{/if}
 </header>
 
 <style>

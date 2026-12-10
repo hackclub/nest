@@ -48,8 +48,10 @@
 		<a
 			href="https://guides.hackclub.app/index.php/Quickstart"
 			class="text-primary hover:underline"
-			rel="external">checking out the quickstart guide</a
+			rel="external"
 		>
+			checking out the quickstart guide
+		</a>
 	</p>
 	<Separator class="my-4" />
 	{#if application && application.status === 'rejected'}
@@ -115,9 +117,9 @@
 									</Select.Root>
 								{/snippet}
 							</Form.Control>
-							<Form.Description
-								>Choose the OS template to initialize on your container.</Form.Description
-							>
+							<Form.Description>
+								Choose the OS template to initialize on your container.
+							</Form.Description>
 							<Form.FieldErrors />
 						</Form.Field>
 					</div>
@@ -130,9 +132,9 @@
 									<Input {...props} bind:value={$formData.username} />
 								{/snippet}
 							</Form.Control>
-							<Form.Description
-								>Must be 3-32 characters: letters, numbers, hyphens.</Form.Description
-							>
+							<Form.Description>
+								Must be 3-32 characters: letters, numbers, hyphens.
+							</Form.Description>
 							<Form.FieldErrors />
 						</Form.Field>
 					</div>
@@ -164,18 +166,20 @@
 						</Form.Field>
 					</div>
 				</Card.Content>
-				<Card.Footer class="flex w-full items-center gap-2">
-					<span
-						>By clicking "Submit Application", I agree to the <a
+				<Card.Footer class="flex w-full flex-col items-center gap-2 md:flex-row">
+					<span>
+						By clicking "Submit Application", I agree to the <a
 							href="https://guides.hackclub.app/index.php/Acceptable_Use_Policy"
 							class="text-primary hover:underline"
-							rel="external">Acceptable Use Policy</a
+							rel="external"
 						>
+							Acceptable Use Policy
+						</a>
 						and
-						<a href="/privacy.pdf" class="text-primary hover:underline" rel="external"
-							>Privacy Policy</a
-						></span
-					>
+						<a href="/privacy.pdf" class="text-primary hover:underline" rel="external">
+							Privacy Policy
+						</a>
+					</span>
 					<Form.Button class="w-full sm:ms-auto sm:w-auto">Submit Application</Form.Button>
 				</Card.Footer>
 			</form>
