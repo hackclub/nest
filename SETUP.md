@@ -21,7 +21,10 @@ AX41-NVMe * 1:
 - Gigabit internet
 
 Auction Server #1 (prox-3):
-To be filled once I get details about it - Laura
+- AMD Ryzen™ 7 7700
+- 128GB DDR5 RAM
+- 2 x 1TB NVMe SSD
+- Gigabit internet
 
 Auction Server #2 (prox-4):
 - AMD Ryzen™ Threadripper 2950X

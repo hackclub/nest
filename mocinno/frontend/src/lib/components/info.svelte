@@ -41,8 +41,23 @@
 		'auction-1': [
 			{
 				Icon: CPU,
-				title: 'To be filled',
-				desc: 'To be filled'
+				title: 'Processor',
+				desc: 'AMD Ryzen™ 7 7700'
+			},
+			{
+				Icon: Memory,
+				title: 'Memory',
+				desc: '128 GB DDR5 ECC RAM'
+			},
+			{
+				Icon: Drive,
+				title: 'Storage',
+				desc: '2x 1 TB NVMe SSD'
+			},
+			{
+				Icon: Network,
+				title: 'Network',
+				desc: '1 Gbps, IPv4 & IPv6'
 			}
 		],
 		'auction-2': [
@@ -59,7 +74,7 @@
 			{
 				Icon: Drive,
 				title: 'Storage',
-				desc: '1 x 1 TB SATA SSD'
+				desc: '1x 1 TB SATA SSD'
 			},
 			{
 				Icon: Network,
