@@ -7,12 +7,17 @@
 	let { data }: PageProps = $props();
 </script>
 
+{#snippet clientLabel()}
+	{data.oauthClient.client_name}{#if data.redirectHost}
+		(<span class="font-mono">{data.redirectHost}</span>){/if}
+{/snippet}
+
 <Head title="Authorize" />
 
 <div class="flex flex-col items-center gap-1 text-center">
-	<h1 class="text-2xl font-bold">Continue to {data.oauthClient.client_name}?</h1>
+	<h1 class="text-2xl font-bold">Continue to {@render clientLabel()}?</h1>
 	<p class="text-sm text-balance text-muted-foreground">
-		Authorize {data.oauthClient.client_name} to access your account?
+		Authorize {@render clientLabel()} to access your account?
 	</p>
 	<span class="flex flex-row gap-2 pt-6">
 		<Button onclick={async () => await authClient.oauth2.consent({ accept: false })}>Deny</Button>

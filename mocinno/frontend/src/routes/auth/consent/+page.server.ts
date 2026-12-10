@@ -32,7 +32,21 @@ export const load = (async ({ url, cookies }) => {
 		);
 	}
 
+	const parseHost = (value: string | null) => {
+		try {
+			return new URL(value!).host || undefined;
+		} catch {
+			return null;
+		}
+	};
+
+	let redirectHost = parseHost(url.searchParams.get('redirect_uri'));
+	if (redirectHost === null) {
+		redirectHost = parseHost(url.searchParams.get('client_id'));
+	}
+
 	return {
-		oauthClient: oauthClient.data
+		oauthClient: oauthClient.data,
+		redirectHost: redirectHost ?? undefined
 	};
 }) satisfies PageServerLoad;
