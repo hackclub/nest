@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Head from '#lib/components/head.svelte';
+	import { onMount } from 'svelte';
 	import { Xterm, XtermAddon } from '@battlefieldduck/xterm-svelte';
 	import type {
 		ITerminalOptions,
@@ -13,13 +14,24 @@
 
 	let terminal = $state<Terminal>();
 	let shellSocket = $state<WebSocket>();
+	let fitInterval: ReturnType<typeof setInterval> | undefined;
+	let destroyed = false;
 
 	const options: ITerminalOptions & ITerminalInitOnlyOptions = {
 		fontFamily: 'JetBrains Mono'
 	};
 
+	onMount(() => {
+		return () => {
+			destroyed = true;
+			clearInterval(fitInterval);
+			shellSocket?.close();
+		};
+	});
+
 	async function onLoad() {
-		shellSocket = new WebSocket(`/api/term/${data.container!.id}`);
+		if (destroyed) return;
+		shellSocket = new WebSocket(`/api/term/${data.container.id}`);
 
 		// FitAddon Usage
 		const fitAddon = new (await XtermAddon.FitAddon()).FitAddon();
@@ -30,7 +42,8 @@
 		terminal?.loadAddon(attachAddon);
 		fitAddon.fit();
 
-		setInterval(() => {
+		if (destroyed) return;
+		fitInterval = setInterval(() => {
 			fitAddon.fit();
 		}, 250);
 	}
