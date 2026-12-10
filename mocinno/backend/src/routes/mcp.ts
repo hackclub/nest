@@ -4,7 +4,7 @@ import { auth } from '@/modules/auth';
 import { db } from '@/db';
 import * as dbHelpers from '@/db-helpers';
 import { z } from 'zod';
-import { APP_DOMAIN, APP_SECURE } from '@/env';
+import { APP_URL } from '@/env';
 import type { Context } from 'hono';
 import {
 	createDpopReplayStore,
@@ -521,7 +521,7 @@ const handler = createMcpHandler(() => {
 const app = createMcpHonoApp({
 	allowedHosts: [
 		'nest.hackclub.com',
-		new URL(`${APP_SECURE ? 'https' : 'http'}://${APP_DOMAIN}`).hostname
+		new URL(APP_URL).hostname
 	]
 });
 
@@ -529,17 +529,15 @@ app.all('/', async (c: Context) => {
 	try {
 		const { internalAdapter } = await auth.$context;
 
-		const url = new URL(c.req.url);
-
-		const resource = `${APP_SECURE ? 'https' : 'http'}://${APP_DOMAIN}/api/mcp`;
+		const resource = `${APP_URL}/api/mcp`;
 
 		const accessTokenVerificationOptions: VerifyAccessTokenRequestOptions = {
 			verifyOptions: {
 				requiredClaims: ['azp'],
-				issuer: `${url.origin}/api/auth`,
+				issuer: `${APP_URL}/api/auth`,
 				audience: resource
 			},
-			jwksUrl: `${url.origin}/api/auth/jwks`,
+			jwksUrl: `${APP_URL}/api/auth/jwks`,
 			dpop: {
 				replayStore: createDpopReplayStore(internalAdapter)
 			}

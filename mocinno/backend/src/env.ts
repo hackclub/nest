@@ -58,6 +58,8 @@ export const APP_SECURE =
 
 export const APP_DOMAIN = isUndefinedOrEmpty(process.env.APP_DOMAIN, undefined);
 
+export const APP_URL = `${APP_SECURE ? 'https' : 'http'}://${APP_DOMAIN}`;
+
 export const PVE_URL = (() => {
 	if (!isUndefinedOrEmpty(process.env.PVE_URL, undefined)) {
 		throw new Error('PVE_URL environment variable is required');

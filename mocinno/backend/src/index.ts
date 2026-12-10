@@ -24,11 +24,10 @@ if (env.NEST_ROLE === 'main') {
 		mount(oauthProviderAuthServerMetadata(auth))
 	);
 	app.get('/.well-known/oauth-protected-resource/api/mcp', async (c) => {
-		const url = new URL(c.req.url);
 		return c.json(
 			await serverClient.getProtectedResourceMetadata({
-				resource: `${url.origin}/api/mcp`,
-				authorization_servers: [`${url.origin}/api/auth`],
+				resource: `${env.APP_URL}/api/mcp`,
+				authorization_servers: [`${env.APP_URL}/api/auth`],
 				bearer_methods_supported: ['header'],
 				dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS]
 			})

@@ -14,6 +14,7 @@ import {
 	ENCRYPTION_KEY,
 	APP_DOMAIN,
 	APP_SECURE,
+	APP_URL,
 	OAUTH_CLIENT_ID,
 	OAUTH_CLIENT_SECRET
 } from '@/env';
@@ -52,8 +53,8 @@ const legacyOAuthCallback = (): BetterAuthPlugin => {
 export const oauthOptions: OAuthOptions<Scope[]> = {
 	loginPage: '/auth/login',
 	consentPage: '/auth/consent',
-	resources: [`${APP_SECURE ? 'https' : 'http'}://${APP_DOMAIN}/api/mcp`],
-	clientRegistrationDefaultResources: [`${APP_SECURE ? 'https' : 'http'}://${APP_DOMAIN}/api/mcp`],
+	resources: [`${APP_URL}/api/mcp`],
+	clientRegistrationDefaultResources: [`${APP_URL}/api/mcp`],
 	scopes: ['openid', 'profile', 'email', 'offline_access'],
 	allowPublicClientPrelogin: true
 };
