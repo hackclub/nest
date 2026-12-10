@@ -6,11 +6,27 @@ import { db, schema } from '@/db';
 import * as files from '@/files';
 import { Client as SSHClient, type ClientChannel } from 'ssh2';
 import { recordSshLogin } from '@/ssh-activity';
+import { appOrigins } from '@/modules/auth';
 
 const app = route.createApp();
 
+const isAllowedOrigin = (origin: string | undefined): boolean => {
+	if (!origin) return false;
+	try {
+		return appOrigins.includes(new URL(origin).origin);
+	} catch {
+		return false;
+	}
+};
+
 app.get(
 	'/:id',
+	async (c, next) => {
+		if (!isAllowedOrigin(c.req.header('origin'))) {
+			return c.text('Forbidden origin', 403);
+		}
+		await next();
+	},
 	upgradeWebSocket(async (c: Context<{ Variables: userVariables }>) => {
 		const sshClient: SSHClient = new SSHClient();
 		let shellStream: ClientChannel | null = null;

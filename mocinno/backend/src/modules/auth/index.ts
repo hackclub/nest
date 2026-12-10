@@ -58,12 +58,24 @@ export const oauthOptions: OAuthOptions<Scope[]> = {
 	allowPublicClientPrelogin: true
 };
 
+const appProtocol = APP_SECURE ? 'https' : 'http';
+const appHosts = ['nest.hackclub.com', APP_DOMAIN || ''];
+
+export const appOrigins: string[] = appHosts.flatMap((host) => {
+	if (!host) return [];
+	try {
+		return [new URL(`${appProtocol}://${host}`).origin];
+	} catch {
+		return [];
+	}
+});
+
 export const auth = betterAuth({
 	secret: ENCRYPTION_KEY,
 	disabledPaths: ['/token'],
 	baseURL: {
-		allowedHosts: ['nest.hackclub.com', APP_DOMAIN || ''],
-		protocol: APP_SECURE ? 'https' : 'http'
+		allowedHosts: appHosts,
+		protocol: appProtocol
 	},
 	database: drizzleAdapter(db, {
 		provider: 'pg',
