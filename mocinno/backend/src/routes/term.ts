@@ -94,11 +94,11 @@ app.get(
 										ws.send(`SSH stream exited with code: ${code}\n`);
 										closeWs(
 											code === 0 ? 1000 : 4000 + Math.min(code, 999),
-											`SSH stream exited with code: ${code}`
+											'SSH stream exited with code'
 										);
 									} else if (signalName) {
 										ws.send(`SSH stream exited with signal: ${signalName}\n`);
-										closeWs(1000, `SSH stream exited with signal: ${signalName.slice(0, 64)}`);
+										closeWs(1000, `SSH stream exited with signal: ${signalName}\n`);
 									} else {
 										ws.send('SSH stream exited without code or signal\n');
 										closeWs(1000, 'SSH stream exited without code or signal');
