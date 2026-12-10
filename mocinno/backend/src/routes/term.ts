@@ -31,6 +31,7 @@ app.get(
 		const sshClient: SSHClient = new SSHClient();
 		let shellStream: ClientChannel | null = null;
 		let container: schema.Container | undefined | null = null;
+		let closed = false;
 
 		const { id: idString } = c.req.param();
 
@@ -71,19 +72,33 @@ app.get(
 					return;
 				}
 
+				if (closed) return;
+
+				const send = (data: string | Uint8Array<ArrayBuffer>) => {
+					if (ws.readyState === 1) ws.send(data);
+				};
 				const closeWs = (code: number, reason: string) => {
 					if (ws.readyState === 1) ws.close(code, reason);
 				};
 
 				sshClient
 					.on('ready', () => {
+						if (closed) {
+							sshClient.end();
+							return;
+						}
 						recordSshLogin(container!.id).catch((err) => {
 							console.error('Failed to record SSH login:', err);
 						});
 						sshClient.shell((err, stream) => {
 							if (err) {
-								ws.send(`Shell error: ${err.message}\n`);
+								send(`Shell error: ${err.message}\n`);
 								closeWs(1011, 'Shell error');
+								sshClient.end();
+								return;
+							}
+							if (closed) {
+								stream.close();
 								sshClient.end();
 								return;
 							}
@@ -91,28 +106,28 @@ app.get(
 							stream
 								.on('exit', (code: number | null, signalName: string) => {
 									if (typeof code === 'number') {
-										ws.send(`SSH stream exited with code: ${code}\n`);
+										send(`SSH stream exited with code: ${code}\n`);
 										closeWs(
 											code === 0 ? 1000 : 4000 + Math.min(code, 999),
 											'SSH stream exited with code'
 										);
 									} else if (signalName) {
-										ws.send(`SSH stream exited with signal: ${signalName}\n`);
+										send(`SSH stream exited with signal: ${signalName}\n`);
 										closeWs(1000, `SSH stream exited with signal: ${signalName}\n`);
 									} else {
-										ws.send('SSH stream exited without code or signal\n');
+										send('SSH stream exited without code or signal\n');
 										closeWs(1000, 'SSH stream exited without code or signal');
 									}
 									sshClient.end();
 								})
 								.on('data', (data: Buffer) => {
-									ws.send(Uint8Array.from(data));
+									send(Uint8Array.from(data));
 								});
 						});
 					})
 					.on('error', (err) => {
 						console.error('SSH connection error:', err);
-						if (ws.readyState === 1) ws.send('Failed to connect to container.\n');
+						send('Failed to connect to container.\n');
 						closeWs(1011, 'SSH connection error');
 					})
 					.connect({
@@ -141,6 +156,7 @@ app.get(
 				}
 			},
 			onClose: () => {
+				closed = true;
 				sshClient.end();
 			}
 		};
