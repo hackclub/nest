@@ -71,37 +71,48 @@ app.get(
 					return;
 				}
 
+				const closeWs = (code: number, reason: string) => {
+					if (ws.readyState === 1) ws.close(code, reason);
+				};
+
 				sshClient
 					.on('ready', () => {
 						recordSshLogin(container!.id).catch((err) => {
 							console.error('Failed to record SSH login:', err);
 						});
 						sshClient.shell((err, stream) => {
-							if (err) ws.send(`Shell error: ${err.message}`);
+							if (err) {
+								ws.send(`Shell error: ${err.message}`);
+								closeWs(1011, 'Shell error');
+								sshClient.end();
+								return;
+							}
 							shellStream = stream;
 							stream
 								.on('exit', (code: number | null, signalName: string) => {
 									if (typeof code === 'number') {
 										ws.send(`SSH stream exited with code: ${code}\n`);
-										ws.close(code, 'SSH stream exited with code');
-										sshClient.end();
-										return;
+										closeWs(
+											code === 0 ? 1000 : 4000 + Math.min(code, 999),
+											`SSH stream exited with code: ${code}`
+										);
 									} else if (signalName) {
 										ws.send(`SSH stream exited with signal: ${signalName}\n`);
-										ws.close(0, `SSH stream exited with signal: ${signalName}\n`);
-										sshClient.end();
-										return;
+										closeWs(1000, `SSH stream exited with signal: ${signalName.slice(0, 64)}`);
 									} else {
 										ws.send('SSH stream exited without code or signal\n');
-										ws.close(0, 'SSH stream exited without code or signal');
-										sshClient.end();
-										return;
+										closeWs(1000, 'SSH stream exited without code or signal');
 									}
+									sshClient.end();
 								})
 								.on('data', (data: Buffer) => {
 									ws.send(Uint8Array.from(data));
 								});
 						});
+					})
+					.on('error', (err) => {
+						console.error('SSH connection error:', err);
+						closeWs(1011, 'SSH connection error');
 					})
 					.connect({
 						host: container.ip!,
