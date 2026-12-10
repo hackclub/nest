@@ -60,20 +60,6 @@ export const APP_DOMAIN = isUndefinedOrEmpty(process.env.APP_DOMAIN, undefined);
 
 export const APP_URL = `${APP_SECURE ? 'https' : 'http'}://${APP_DOMAIN}`;
 
-export const PVE_URL = (() => {
-	if (!isUndefinedOrEmpty(process.env.PVE_URL, undefined)) {
-		throw new Error('PVE_URL environment variable is required');
-	}
-	return process.env.PVE_URL as string;
-})();
-
-export const PVE_TOKEN = (() => {
-	if (!isUndefinedOrEmpty(process.env.PVE_TOKEN, undefined)) {
-		throw new Error('PVE_TOKEN environment variable is required');
-	}
-	return process.env.PVE_TOKEN as string;
-})();
-
 export const SMTP_HOST = isUndefinedOrEmpty(process.env.SMTP_HOST, 'localhost');
 export const SMTP_PORT = Number(isUndefinedOrEmpty(process.env.SMTP_PORT, 587));
 export const SMTP_USER = isUndefinedOrEmpty(process.env.SMTP_USER, undefined);
