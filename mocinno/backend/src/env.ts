@@ -58,8 +58,6 @@ export const APP_SECURE =
 
 export const APP_DOMAIN = isUndefinedOrEmpty(process.env.APP_DOMAIN, undefined);
 
-export const APP_URL = `${APP_SECURE ? 'https' : 'http'}://${APP_DOMAIN}`;
-
 export const SMTP_HOST = isUndefinedOrEmpty(process.env.SMTP_HOST, 'localhost');
 export const SMTP_PORT = Number(isUndefinedOrEmpty(process.env.SMTP_PORT, 587));
 export const SMTP_USER = isUndefinedOrEmpty(process.env.SMTP_USER, undefined);

@@ -14,7 +14,6 @@ import {
 	ENCRYPTION_KEY,
 	APP_DOMAIN,
 	APP_SECURE,
-	APP_URL,
 	OAUTH_CLIENT_ID,
 	OAUTH_CLIENT_SECRET
 } from '@/env';
@@ -50,15 +49,6 @@ const legacyOAuthCallback = (): BetterAuthPlugin => {
 	};
 };
 
-export const oauthOptions: OAuthOptions<Scope[]> = {
-	loginPage: '/auth/login',
-	consentPage: '/auth/consent',
-	resources: [`${APP_URL}/api/mcp`],
-	clientRegistrationDefaultResources: [`${APP_URL}/api/mcp`],
-	scopes: ['openid', 'profile', 'email', 'offline_access'],
-	allowPublicClientPrelogin: true
-};
-
 const appProtocol = APP_SECURE ? 'https' : 'http';
 const appHosts = ['nest.hackclub.com', APP_DOMAIN || ''];
 
@@ -70,6 +60,25 @@ export const appOrigins: string[] = appHosts.flatMap((host) => {
 		return [];
 	}
 });
+
+export function appOriginForRequest(req: Request): string | null {
+	const host = req.headers.get('host') ?? new URL(req.url).host;
+	try {
+		const origin = new URL(`${appProtocol}://${host}`).origin;
+		return appOrigins.includes(origin) ? origin : null;
+	} catch {
+		return null;
+	}
+}
+
+export const oauthOptions: OAuthOptions<Scope[]> = {
+	loginPage: '/auth/login',
+	consentPage: '/auth/consent',
+	resources: appOrigins.map((origin) => `${origin}/api/mcp`),
+	clientRegistrationDefaultResources: appOrigins.map((origin) => `${origin}/api/mcp`),
+	scopes: ['openid', 'profile', 'email', 'offline_access'],
+	allowPublicClientPrelogin: true
+};
 
 export const auth = betterAuth({
 	secret: ENCRYPTION_KEY,

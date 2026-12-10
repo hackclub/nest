@@ -8,7 +8,7 @@ import { logger } from 'hono/logger';
 import { syncAllContainerNetworks } from '@/network';
 import { scheduleSatelliteSync } from '@/satellite-sync';
 import { serverClient } from '@/modules/auth/client';
-import { auth } from '@/modules/auth';
+import { appOriginForRequest, auth } from '@/modules/auth';
 import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
 import { DPOP_SIGNING_ALGORITHMS } from 'better-auth/oauth2';
 
@@ -24,10 +24,12 @@ if (env.NEST_ROLE === 'main') {
 		mount(oauthProviderAuthServerMetadata(auth))
 	);
 	app.get('/.well-known/oauth-protected-resource/api/mcp', async (c) => {
+		const origin = appOriginForRequest(c.req.raw);
+		if (!origin) return c.notFound();
 		return c.json(
 			await serverClient.getProtectedResourceMetadata({
-				resource: `${env.APP_URL}/api/mcp`,
-				authorization_servers: [`${env.APP_URL}/api/auth`],
+				resource: `${origin}/api/mcp`,
+				authorization_servers: [`${origin}/api/auth`],
 				bearer_methods_supported: ['header'],
 				dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS]
 			})

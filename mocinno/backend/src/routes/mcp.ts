@@ -1,10 +1,9 @@
 import { createMcpHonoApp } from '@modelcontextprotocol/hono';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
-import { auth } from '@/modules/auth';
+import { appOriginForRequest, appOrigins, auth } from '@/modules/auth';
 import { db } from '@/db';
 import * as dbHelpers from '@/db-helpers';
 import { z } from 'zod';
-import { APP_URL } from '@/env';
 import type { Context } from 'hono';
 import {
 	createDpopReplayStore,
@@ -519,25 +518,30 @@ const handler = createMcpHandler(() => {
 });
 
 const app = createMcpHonoApp({
-	allowedHosts: [
-		'nest.hackclub.com',
-		new URL(APP_URL).hostname
-	]
+	allowedHosts: appOrigins.map((origin) => new URL(origin).hostname)
 });
 
 app.all('/', async (c: Context) => {
 	try {
 		const { internalAdapter } = await auth.$context;
 
-		const resource = `${APP_URL}/api/mcp`;
+		const origin = appOriginForRequest(c.req.raw);
+		if (!origin) {
+			return c.json(
+				{ jsonrpc: '2.0', error: { code: -32600, message: 'Invalid host' }, id: null },
+				400
+			);
+		}
+
+		const resource = `${origin}/api/mcp`;
 
 		const accessTokenVerificationOptions: VerifyAccessTokenRequestOptions = {
 			verifyOptions: {
 				requiredClaims: ['azp'],
-				issuer: `${APP_URL}/api/auth`,
+				issuer: `${origin}/api/auth`,
 				audience: resource
 			},
-			jwksUrl: `${APP_URL}/api/auth/jwks`,
+			jwksUrl: `${origin}/api/auth/jwks`,
 			dpop: {
 				replayStore: createDpopReplayStore(internalAdapter)
 			}
