@@ -569,7 +569,7 @@ app.all('/', async (c: Context) => {
 		}
 
 		try {
-			return handler.fetch(c.req.raw, {
+			return await handler.fetch(c.req.raw, {
 				parsedBody: c.get('parsedBody'),
 				authInfo: {
 					token: accessTokenClaims.jti!,
@@ -589,6 +589,14 @@ app.all('/', async (c: Context) => {
 		}
 	} catch (err) {
 		console.error(err);
+		return new Response(
+			JSON.stringify({
+				jsonrpc: '2.0',
+				error: { code: -32603, message: 'Internal error' },
+				id: null
+			}),
+			{ status: 500, headers: { 'Content-Type': 'application/json' } }
+		);
 	}
 });
 
