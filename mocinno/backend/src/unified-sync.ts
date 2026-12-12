@@ -18,6 +18,8 @@ import {
 
 const DAY = 24 * 60 * 60 * 1000;
 const RECENT_SYNC_DAYS = 90;
+// airbridge times out on the whole window at once, so it's fetched in 30-day chunks
+const RECENT_SYNC_CHUNKS = 3;
 const INSERT_BATCH = 1000;
 
 const BACKFILLED_KEY = 'unified_backfill';
@@ -110,13 +112,26 @@ export async function backfillShips(now = new Date()) {
 
 export async function syncRecentShips(now = new Date()) {
 	const key = requireKey();
-	const cutoff = localDate(new Date(now.getTime() - RECENT_SYNC_DAYS * DAY));
+
+	const start = now.getTime() - RECENT_SYNC_DAYS * DAY;
+	const chunkDays = RECENT_SYNC_DAYS / RECENT_SYNC_CHUNKS;
+	const cutoff = localDate(new Date(start));
+	const bounds = Array.from({ length: RECENT_SYNC_CHUNKS }, (_, i) =>
+		localDate(new Date(start + i * chunkDays * DAY))
+	);
+
+	// one at a time so airbridge isn't hit with all of them at once; the last chunk is open-ended
+	const rows: ShipRow[] = [];
+	for (const [i, from] of bounds.entries()) {
+		const to = bounds[i + 1];
+		const formula = to ? rangeFormula(from, to) : sinceFormula(from);
+		const chunk = await fetchShipRows(AIRBRIDGE_URL, key, formula);
+		rows.push(...chunk);
+		console.log(`Unified sync: ${from} → ${to ?? 'now'}: ${chunk.length} ships`);
+	}
 
 	// undated ships aren't in any window, so they're replaced every time too
-	const [rows, undated] = await Promise.all([
-		fetchShipRows(AIRBRIDGE_URL, key, sinceFormula(cutoff)),
-		fetchShipRows(AIRBRIDGE_URL, key, UNDATED_FORMULA)
-	]);
+	const undated = await fetchShipRows(AIRBRIDGE_URL, key, UNDATED_FORMULA);
 
 	await db.transaction(async (tx) => {
 		await tx
