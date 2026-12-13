@@ -23,12 +23,30 @@ test('guest cannot select another container or run admin operations', () => {
 	expect(toolRequest.safeParse({ name: 'container-stop', args: {} }).success).toBe(false);
 });
 
+test.skipIf(!process.env.CLI_TEST_KEY)('shell starts before the installer opens its channel', async () => {
+	const events: string[] = [];
+	const conn = {
+		on() {},
+		openssh_forwardInStreamLocal(_path: string, callback: () => void) {
+			callback();
+		},
+		exec(_script: string, callback: (error: Error) => void) {
+			events.push('install');
+			callback(new Error('installation unavailable'));
+		}
+	} as unknown as Client;
+	await forwardCli(conn, 42, () => events.push('shell'));
+	expect(events).toEqual(['shell', 'install']);
+});
+
 test.skipIf(!process.env.CLI_TEST_KEY)('CLI over OpenSSH', async () => {
 	const conn = new Client();
 	try {
 		const privateKey = await Bun.file(process.env.CLI_TEST_KEY!).text();
 		await new Promise<void>((resolve, reject) => {
-			conn.on('error', reject).on('ready', () => forwardCli(conn, 42, resolve));
+			conn.on('error', reject).on('ready', () => {
+				void forwardCli(conn, 42, () => {}).then(resolve, reject);
+			});
 			conn.connect({ host: '127.0.0.1', port: 22222, username: 'root', privateKey });
 		});
 		const path = '/usr/local/bin/nest';

@@ -5,7 +5,7 @@ import { runTool, toolRequest } from './container-tools';
 
 // The upstream SSH connection supplies the identity. Never accept an account
 // or container selector from the guest. Each concurrent session gets its own socket.
-export function forwardCli(conn: Client, id: number, ready: () => void) {
+export async function forwardCli(conn: Client, id: number, ready: () => void) {
 	const path = `/run/nest-cli-${crypto.randomUUID()}.sock`;
 	conn.on('unix connection', (info, accept, reject) => {
 		if (info.socketPath !== path) return reject();
@@ -30,8 +30,12 @@ export function forwardCli(conn: Client, id: number, ready: () => void) {
 		};
 		stream.on('data', receive);
 	});
-	conn.openssh_forwardInStreamLocal(path, (err) => {
-		if (err) console.warn('[nest] CLI socket unavailable');
-		void installCli(conn).finally(ready);
+	await new Promise<void>((resolve) => {
+		conn.openssh_forwardInStreamLocal(path, (err) => {
+			if (err) console.warn('[nest] CLI socket unavailable');
+			resolve();
+		});
 	});
+	ready();
+	await installCli(conn);
 }

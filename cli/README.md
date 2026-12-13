@@ -1,6 +1,6 @@
 # Nest CLI
 
-Connect through Nest SSH or the web terminal. On Linux amd64, the bastion installs `/usr/local/bin/nest` on first login and checks its SHA-256 digest on subsequent logins. It leaves separately installed commands at that path alone. Failed installs time out after three seconds and retry on the next login.
+Connect through Nest SSH or the web terminal. On Linux amd64, the bastion installs `/usr/local/bin/nest` on first login and checks its SHA-256 digest on subsequent logins. It leaves separately installed commands at that path alone. The shell opens before the background check starts. On first login, `nest` may take a moment to appear. Failed installs time out after three seconds and retry on the next login.
 
 Operators building outside Docker need Go 1.23+ on the build host. Run `bun run build` in `mocinno/backend` and ship `dist/nest` with the backend and bastion. Set `NEST_CLI_PATH` on the server for a different binary location. Restart both processes when deploying a new binary.
 
