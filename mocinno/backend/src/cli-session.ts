@@ -1,3 +1,4 @@
+import { installCli } from './cli-install';
 import type { Client } from 'ssh2';
 import { findContainerById } from './db-helpers';
 import { runTool, toolRequest } from './container-tools';
@@ -31,6 +32,6 @@ export function forwardCli(conn: Client, id: number, ready: () => void) {
 	});
 	conn.openssh_forwardInStreamLocal(path, (err) => {
 		if (err) console.warn('[nest] CLI socket unavailable');
-		ready();
+		void installCli(conn).finally(ready);
 	});
 }

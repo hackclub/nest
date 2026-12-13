@@ -1,6 +1,8 @@
 # Nest CLI
 
-Download and extract the `nest-linux-amd64` artifact from a trusted Nest CLI Actions run. On x86-64 Linux, run `install -Dm755 nest ~/.local/bin/nest` and ensure `~/.local/bin` is on your PATH. Container image maintainers can install the binary at `/usr/local/bin/nest`. Updates use the same procedure.
+Connect through Nest SSH or the web terminal. On Linux amd64, the bastion installs `/usr/local/bin/nest` on first login and checks its SHA-256 digest on subsequent logins. It leaves separately installed commands at that path alone. Failed installs time out after three seconds and retry on the next login.
+
+Operators building outside Docker need Go 1.23+ on the build host. Run `bun run build` in `mocinno/backend` and ship `dist/nest` with the backend and bastion. Set `NEST_CLI_PATH` on the server for a different binary location. Restart both processes when deploying a new binary.
 
 Run `nest` for a local overview or `nest help` for all commands.
 

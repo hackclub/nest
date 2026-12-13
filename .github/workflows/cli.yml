@@ -2,9 +2,9 @@ name: Nest CLI
 on:
   workflow_dispatch:
   push:
-    paths: ['cli/**', 'mocinno/backend/src/**', '.github/workflows/cli.yml']
+    paths: ['cli/**', 'mocinno/backend/**', 'mocinno/Dockerfile', 'mocinno/docker-compose.yml', '.github/workflows/cli.yml']
   pull_request:
-    paths: ['cli/**', 'mocinno/backend/src/**', '.github/workflows/cli.yml']
+    paths: ['cli/**', 'mocinno/backend/**', 'mocinno/Dockerfile', 'mocinno/docker-compose.yml', '.github/workflows/cli.yml']
 permissions:
   contents: read
 jobs:

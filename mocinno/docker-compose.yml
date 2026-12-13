@@ -82,6 +82,8 @@ services:
     build:
       context: .
       target: backend
+      additional_contexts:
+        cli-src: ../cli
     restart: unless-stopped
     ports:
       - '${PORT:-80}:80'

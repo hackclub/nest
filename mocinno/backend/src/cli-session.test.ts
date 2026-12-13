@@ -1,4 +1,6 @@
 import { expect, mock, test } from 'bun:test';
+import { statSync } from 'node:fs';
+import { installCli } from './cli-install';
 import { Client } from 'ssh2';
 
 mock.module('./db-helpers', () => ({
@@ -29,8 +31,20 @@ test.skipIf(!process.env.CLI_TEST_KEY)('CLI over OpenSSH', async () => {
 			conn.on('error', reject).on('ready', () => forwardCli(conn, 42, resolve));
 			conn.connect({ host: '127.0.0.1', port: 22222, username: 'root', privateKey });
 		});
+		const path = '/usr/local/bin/nest';
+		const original = statSync(path);
+		await installCli(conn);
+		expect(statSync(path).ino).toBe(original.ino);
+		await new Promise<void>((resolve, reject) => {
+			conn.exec('echo outdated > /usr/local/lib/nest/cli', (err, stream) => {
+				if (err) return reject(err);
+				stream.on('close', () => resolve());
+			});
+		});
+		await installCli(conn);
+		expect(statSync(path).ino).not.toBe(original.ino);
 		for (const [args, expected] of [['caddy list', 'app42.example.org'], ['backups', 'snapshot']] as const) {
-			const proc = Bun.spawn(['../../cli/nest', ...args.split(' ')], { stderr: 'inherit' });
+			const proc = Bun.spawn(['/usr/local/bin/nest', ...args.split(' ')], { stderr: 'inherit' });
 			expect(await new Response(proc.stdout).text()).toContain(expected);
 			expect(await proc.exited).toBe(0);
 		}
