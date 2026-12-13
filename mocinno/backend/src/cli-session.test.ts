@@ -39,6 +39,8 @@ test.skipIf(!process.env.CLI_TEST_KEY)('CLI over OpenSSH', async () => {
 			conn.exec('echo outdated > /usr/local/lib/nest/cli', (err, stream) => {
 				if (err) return reject(err);
 				stream.on('close', () => resolve());
+				stream.resume();
+				stream.end();
 			});
 		});
 		await installCli(conn);
