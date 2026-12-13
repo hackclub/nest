@@ -2,9 +2,9 @@ name: Nest CLI
 on:
   workflow_dispatch:
   push:
-    paths: ['cli/**', '.github/workflows/cli.yml']
+    paths: ['cli/**', 'mocinno/backend/src/**', '.github/workflows/cli.yml']
   pull_request:
-    paths: ['cli/**', '.github/workflows/cli.yml']
+    paths: ['cli/**', 'mocinno/backend/src/**', '.github/workflows/cli.yml']
 permissions:
   contents: read
 jobs:
@@ -25,3 +25,19 @@ jobs:
         with:
           name: nest-linux-amd64
           path: cli/nest
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+        working-directory: mocinno
+      - run: bun run build && bun build src/bastion.ts --target bun --outdir dist
+        working-directory: mocinno/backend
+      - name: Exercise session commands through a loopback OpenSSH server
+        working-directory: mocinno/backend
+        run: |
+          export CLI_TEST_KEY="$RUNNER_TEMP/cli_key"
+          ssh-keygen -q -t ed25519 -N '' -f "$CLI_TEST_KEY"
+          sudo mkdir -p /run/sshd
+          sudo /usr/sbin/sshd -f /dev/null -p 22222 -o ListenAddress=127.0.0.1 \
+            -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
+            -o StrictModes=no -o AuthorizedKeysFile="$CLI_TEST_KEY.pub" \
+            -o PidFile="$RUNNER_TEMP/cli_sshd.pid" -o StreamLocalBindMask=0111
+          bun test src/cli-session.test.ts

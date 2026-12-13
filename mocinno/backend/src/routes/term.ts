@@ -1,3 +1,4 @@
+import { forwardCli } from '../cli-session';
 import { route, type userVariables } from '@/middleware';
 import { upgradeWebSocket } from '@hono/bun';
 import type { Context } from 'hono';
@@ -98,7 +99,7 @@ app.get(
 						recordSshLogin(container!.id).catch((err) => {
 							console.error('Failed to record SSH login:', err);
 						});
-						sshClient.shell((err, stream) => {
+						forwardCli(sshClient, container!.id, () => sshClient.shell((err, stream) => {
 							if (err) {
 								recordFailure();
 								send(`Shell error: ${err.message}\n`);
@@ -132,7 +133,7 @@ app.get(
 								.on('data', (data: Buffer) => {
 									send(Uint8Array.from(data));
 								});
-						});
+						}));
 					})
 					.on('error', (err) => {
 						console.error('SSH connection error:', err);

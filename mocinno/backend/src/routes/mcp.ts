@@ -2,8 +2,7 @@ import { createMcpHonoApp } from '@modelcontextprotocol/hono';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { appOriginForRequest, appOrigins, auth } from '@/modules/auth';
 import { db } from '@/db';
-import * as dbHelpers from '@/db-helpers';
-import { z } from 'zod';
+import { addArgs, removeArgs, runTool } from '@/container-tools';
 import type { Context } from 'hono';
 import {
 	createDpopReplayStore,
@@ -17,18 +16,12 @@ import { createResourceServerChallenge } from '@better-auth/oauth-provider';
 import type { HeadersInit } from 'bun';
 import {
 	getContainerBackups,
-	getContainerIP,
 	getContainerStatus,
 	isContainerSuspended,
 	pveFetch,
 	waitForTask
 } from '@/pve-utils';
 import type { NodeLXCStatusReboot, NodeLXCStatusStart, NodeLXCStatusStop } from '@/types/pve';
-import { checkDNSVerification, isWhitelisted } from '@/utils';
-import { scheduleSatelliteSync } from '@/satellite-sync';
-
-const domainString = z.stringFormat('domain', z.regexes.domain);
-
 function toChallengeResponse(
 	error: unknown,
 	resource: string,
@@ -46,6 +39,12 @@ function toChallengeResponse(
 		}),
 		{ status: challenge.statusCode, headers }
 	);
+}
+
+async function domainResult(userId: string, request: Parameters<typeof runTool>[1]) {
+	const container = await db.query.containersTable.findFirst({ where: { user_id: userId } });
+	const result = container ? await runTool(container, request) : { error: 'No container found for the user.' };
+	return { content: [{ type: 'text' as const, text: String(result.error ?? result.data) }] };
 }
 
 const handler = createMcpHandler(() => {
@@ -341,176 +340,18 @@ const handler = createMcpHandler(() => {
 	);
 	server.registerTool(
 		'domains-add',
-		{
-			title: 'Domains Add',
-			description: 'Add a domain to the associated container of the authenticated user',
-			inputSchema: z.object({
-				domain: domainString.trim().toLowerCase(),
-				proxy: z.uint32().max(65535).optional().default(80)
-			})
-		},
-		async ({ domain, proxy }, ctx) => {
-			const user = (ctx.http!.authInfo as
-				| {
-						extra: Record<string, unknown> & { user: typeof auth.$Infer.Session.user };
-				  }
-				| undefined)!.extra.user!;
-
-			const container = await db.query.containersTable.findFirst({
-				where: { user_id: user.id }
-			});
-
-			if (!container) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'No container found for the user.'
-						}
-					]
-				};
-			}
-
-			if (await isContainerSuspended(container)) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
-						}
-					]
-				};
-			}
-
-			if (await dbHelpers.domainExists(domain)) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'Domain already exists.'
-						}
-					]
-				};
-			}
-
-			const ip = await getContainerIP(container, container.ip);
-
-			if (!ip) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'Could not get container IP'
-						}
-					]
-				};
-			}
-
-			const whitelisted = isWhitelisted(domain, container.username);
-
-			if (!whitelisted) {
-				const userDomains = await dbHelpers.getDomainsForUser(container.id);
-				const isSubOfOwned = userDomains.some((d) => domain.endsWith('.' + d.domain));
-
-				if (!isSubOfOwned) {
-					const verified = await checkDNSVerification(domain, container.username);
-					if (!verified) {
-						return {
-							content: [
-								{
-									type: 'text',
-									text: `Domain not verified. Either add a TXT record "${domain}" → "domain-verification=${container.username}" or set a CNAME to "${container.username}.hackclub.app". Then try again.`
-								}
-							]
-						};
-					}
-				}
-			}
-
-			await dbHelpers.addDomain({
-				containerId: container.id,
-				domain: domain,
-				proxy: proxy
-			});
-			scheduleSatelliteSync();
-
-			return {
-				content: [
-					{
-						type: 'text',
-						text: `Domain added: ${domain}, proxy: ${proxy}`
-					}
-				]
-			};
+		{ title: 'Domains Add', description: 'Add a domain to your container', inputSchema: addArgs },
+		async (args, ctx) => {
+			const user = (ctx.http!.authInfo!.extra as { user: { id: string } }).user;
+			return domainResult(user.id, { name: 'domains-add', args });
 		}
 	);
 	server.registerTool(
 		'domains-remove',
-		{
-			title: 'Domains Remove',
-			description: 'Remove a domain from the associated container of the authenticated user',
-			inputSchema: z.object({
-				domain: domainString.trim().toLowerCase()
-			})
-		},
-		async ({ domain }, ctx) => {
-			const user = (ctx.http!.authInfo as
-				| {
-						extra: Record<string, unknown> & { user: typeof auth.$Infer.Session.user };
-				  }
-				| undefined)!.extra.user!;
-
-			const container = await db.query.containersTable.findFirst({
-				where: { user_id: user.id },
-				with: {
-					domains: true
-				}
-			});
-
-			if (!container) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'No container found for the user.'
-						}
-					]
-				};
-			}
-
-			if (await isContainerSuspended(container)) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
-						}
-					]
-				};
-			}
-
-			if (!container.domains.some((d) => d.domain === domain)) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'Domain not found for this container.'
-						}
-					]
-				};
-			}
-
-			await dbHelpers.removeDomain(container.id, domain);
-			scheduleSatelliteSync();
-
-			return {
-				content: [
-					{
-						type: 'text',
-						text: `Domain removed: ${domain}`
-					}
-				]
-			};
+		{ title: 'Domains Remove', description: 'Remove a domain from your container', inputSchema: removeArgs },
+		async (args, ctx) => {
+			const user = (ctx.http!.authInfo!.extra as { user: { id: string } }).user;
+			return domainResult(user.id, { name: 'domains-remove', args });
 		}
 	);
 

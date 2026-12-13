@@ -1,0 +1,40 @@
+import { expect, mock, test } from 'bun:test';
+import { Client } from 'ssh2';
+
+mock.module('./db-helpers', () => ({
+	findContainerById: async (id: number) => id === 42 ? { id, vmid: 123 } : null,
+	getDomainsForUser: async (id: number) => [{ domain: `app${id}.example.org` }]
+}));
+mock.module('./pve-utils', () => ({
+	isContainerSuspended: async () => false,
+	getContainerBackups: async () => ['snapshot'],
+	getContainerIP: async () => '127.0.0.1'
+}));
+mock.module('./utils', () => ({ isWhitelisted: () => false, checkDNSVerification: () => false }));
+mock.module('./satellite-sync', () => ({ scheduleSatelliteSync: () => {} }));
+
+const { forwardCli } = await import('./cli-session');
+const { toolRequest } = await import('./container-tools');
+
+test('guest cannot select another container or run admin operations', () => {
+	expect(toolRequest.safeParse({ name: 'backup-info', args: { id: 9 } }).success).toBe(false);
+	expect(toolRequest.safeParse({ name: 'container-stop', args: {} }).success).toBe(false);
+});
+
+test.skipIf(!process.env.CLI_TEST_KEY)('CLI over OpenSSH', async () => {
+	const conn = new Client();
+	try {
+		const privateKey = await Bun.file(process.env.CLI_TEST_KEY!).text();
+		await new Promise<void>((resolve, reject) => {
+			conn.on('error', reject).on('ready', () => forwardCli(conn, 42, resolve));
+			conn.connect({ host: '127.0.0.1', port: 22222, username: 'root', privateKey });
+		});
+		for (const [args, expected] of [['caddy list', 'app42.example.org'], ['backups', 'snapshot']] as const) {
+			const proc = Bun.spawn(['../../cli/nest', ...args.split(' ')], { stderr: 'inherit' });
+			expect(await new Response(proc.stdout).text()).toContain(expected);
+			expect(await proc.exited).toBe(0);
+		}
+	} finally {
+		conn.end();
+	}
+}, 15000);

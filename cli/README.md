@@ -14,7 +14,7 @@ The port is released immediately. Bind your service promptly. Resource figures r
 
 ## Account commands
 
-Set `NEST_ACCESS_TOKEN` in your session to a bearer access token from a Nest OAuth client targeting `https://dashboard.hackclub.app/api/mcp`. The CLI has no interactive login yet. Keep tokens out of shell history and unset the variable after use. Commands affect the token owner's container, even when run elsewhere.
+Connect through Nest SSH or the web terminal. Commands use the active session automatically. The SSH server must allow remote Unix socket forwarding. Processes with root access in the same container can also use these four operations while a session is open.
 
 ```sh
 nest caddy list

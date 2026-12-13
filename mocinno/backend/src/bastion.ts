@@ -1,3 +1,4 @@
+import { forwardCli } from './cli-session';
 import {
 	Server,
 	Client as SSHClient,
@@ -377,6 +378,7 @@ const server = new Server({ hostKeys: [files.BASTION_HOST_PRIV_KEY] }, (client) 
 				proxyToContainer(container.ip!, stream, client, {
 					getPty: () => pty,
 					getEnv: () => env,
+					containerId: container.id,
 					onStream: (stream) => {
 						upstreamStream = stream;
 					},
@@ -399,6 +401,7 @@ const server = new Server({ hostKeys: [files.BASTION_HOST_PRIV_KEY] }, (client) 
 					command: info.command,
 					getPty: () => pty,
 					getEnv: () => env,
+					containerId: container.id,
 					onStream: (stream) => {
 						upstreamStream = stream;
 					},
@@ -477,6 +480,7 @@ function proxyToContainer(
 	clientStream: ServerChannel,
 	client: Connection,
 	options: {
+		containerId?: number;
 		command?: string | null;
 		subsystem?: string | null;
 		getPty?: () => ReturnType<typeof normalizePty>;
@@ -498,6 +502,11 @@ function proxyToContainer(
 	const conn = new SSHClient();
 
 	conn.on('ready', () => {
+		if (options.containerId) forwardCli(conn, options.containerId, openSession);
+		else openSession();
+	});
+
+	function openSession() {
 		const pty = getPty();
 		const env = getEnv();
 
@@ -539,7 +548,7 @@ function proxyToContainer(
 				pipeStreams(clientStream, containerStream, conn, client, onStream);
 			});
 		}
-	});
+	}
 
 	conn.on('error', (err) => {
 		console.error(`[bastion] Upstream error: ${err.message}`);
