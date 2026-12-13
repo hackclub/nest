@@ -1,0 +1,27 @@
+name: Nest CLI
+on:
+  workflow_dispatch:
+  push:
+    paths: ['cli/**', '.github/workflows/cli.yml']
+  pull_request:
+    paths: ['cli/**', '.github/workflows/cli.yml']
+permissions:
+  contents: read
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: cli/go.mod
+          cache: false
+      - run: go test ./...
+      - run: CGO_ENABLED=0 go build -o nest .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nest-linux-amd64
+          path: cli/nest
