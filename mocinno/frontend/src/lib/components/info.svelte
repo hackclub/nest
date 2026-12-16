@@ -103,7 +103,7 @@
 		});
 	}
 
-	let { stats }: { stats: RouterOutput['getStats'] | null } = $props();
+	let { stats }: { stats: RouterOutput['public']['getStats'] | null } = $props();
 </script>
 
 {#snippet prettySpecs(node: string)}
@@ -190,7 +190,7 @@
 
 {#snippet communityContent()}
 	<p>
-		As part of Hack Club, Nest has a community of {stats?.stats?.users} users and others in the
+		As part of Hack Club, Nest has a community of {stats?.users} users and others in the
 		<a href="https://hackclub.com/slack" class="text-primary hover:underline"> Hack Club Slack </a>
 		who are happy to help you with any issues you might encounter. The
 		<a href="https://hackclub.slack.com/archives/C097AL5AUH0" class="text-primary hover:underline">

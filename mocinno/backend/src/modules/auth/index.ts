@@ -3,6 +3,7 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
 import { bearer, genericOAuth, jwt } from 'better-auth/plugins';
 import { cimd } from '@better-auth/cimd';
 import { oauthProvider, type OAuthOptions, type Scope } from '@better-auth/oauth-provider';
+import { apiKey } from '@better-auth/api-key';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { createAuthMiddleware } from 'better-auth/api';
 import { db, schema } from '@/db';
@@ -111,6 +112,7 @@ export const auth = betterAuth({
 	},
 	plugins: [
 		bearer(),
+		apiKey(),
 		genericOAuth({
 			config: [
 				{
