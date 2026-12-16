@@ -1,59 +1,87 @@
 import { route } from '@/middleware';
-import { getNodeStats } from '@/pve-utils';
-import * as files from '@/files';
-import { db, schema } from '@/db';
-import { count } from 'drizzle-orm';
+import * as env from '@/env';
+import router from '@/routes/orpc';
+import { OpenAPIGenerator } from '@orpc/openapi';
+import { OpenAPIHandler } from '@orpc/openapi/fetch';
+import { CORSHandlerPlugin } from '@orpc/server/plugins';
+import { ZodToJsonSchemaConverter } from '@orpc/zod';
 
-type NodeStats = Awaited<ReturnType<typeof getNodeStats>>;
+const openAPIHandler = new OpenAPIHandler(router, {
+	plugins: [new CORSHandlerPlugin()]
+});
 
-interface StatStructure {
-	users: number;
-	nodes: Record<string, NodeStats>;
-}
-
-// I'm not requesting stats on startup, while I could I feel that's not a good idea - Laura
-export let nodeStats: StatStructure | null = null;
-
-// requests every 3 minutes, clarification because cron expressions can be confusing
-Bun.cron('*/3 * * * *', async () => {
-	try {
-		const config = files.CONFIG;
-
-		const nodes = config.servers.map((s) => s.node);
-
-		const stats = await Promise.all(
-			nodes.map(async (node) => {
-				const stats = await getNodeStats(node);
-				return { name: node, stats };
-			})
-		);
-
-		const rowCount = await db.select({ count: count() }).from(schema.containersTable);
-
-		nodeStats = {
-			users: rowCount[0]?.count ?? 271, // user count captured on 27/04/2026 at 23:33 EEST
-			nodes: Object.fromEntries(stats.map(({ name, stats }) => [name, stats]))
-		};
-	} catch (err) {
-		if (err instanceof Error) {
-			console.error('Failed to update node stats:', err.message);
-			return;
-		}
-		console.error('Failed to update node stats:', err);
-	}
+const openAPIGenerator = new OpenAPIGenerator({
+	converters: [new ZodToJsonSchemaConverter()]
 });
 
 const app = route.createApp();
 
-app.get('/stats', async (c) => {
-	if (!nodeStats) {
-		c.status(503);
-		return c.json({
-			error: 'Stats not available yet, please try again later.'
-		});
+app.use('/*', async (c, next) => {
+	const { matched, response } = await openAPIHandler.handle(c.req.raw, {
+		prefix: '/api/public',
+		context: {
+			session: c.get('sessionNew'),
+			user: c.get('user'),
+			headers: c.req.raw.headers
+		} // Provide initial context if needed, can be an async function
+	});
+
+	if (matched) {
+		return c.newResponse(response.body, response);
 	}
 
-	return c.json(nodeStats);
+	await next();
+});
+
+app.get('/spec.json', async (c) => {
+	return c.json(
+		await openAPIGenerator.generate(router, {
+			base: {
+				info: {
+					title: 'Nest',
+					version: '1.0.0'
+				},
+				servers: [{ url: `${env.APP_SECURE ? 'https' : 'http'}://${env.APP_DOMAIN}/api/public` }],
+				security: [],
+				components: {
+					securitySchemes: {
+						apiKeyAuth: {
+							type: 'apiKey',
+							in: 'header',
+							name: 'x-api-key'
+						}
+					}
+				}
+			}
+		})
+	);
+});
+
+app.get('/', async (c) => {
+	return c.html(`
+		<!doctype html>
+    <html>
+      <head>
+        <title>Nest</title>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" type="image/svg+xml" href="https://orpc.dev/icon.svg" />
+      </head>
+      <body>
+        <div id="app"></div>
+
+        <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+        <script>
+          Scalar.createApiReference('#app', {
+            url: '/api/public/spec.json',
+            authentication: {
+              securitySchemes: {
+              },
+            },
+          })
+        </script>
+      </body>
+    </html>`);
 });
 
 export default app;
