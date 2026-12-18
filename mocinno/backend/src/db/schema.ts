@@ -229,6 +229,31 @@ export const lifecycleEmailsTable = pgTable(
 	(table) => [primaryKey({ columns: [table.email, table.kind] })]
 );
 
+export const lifecycleExemptionsTable = pgTable('lifecycle_exemptions', {
+	email: text('email').primaryKey(),
+	note: text('note'),
+	added_by: text('added_by').notNull(),
+	added_at: timestamp('added_at').defaultNow().notNull()
+});
+
+export const lifecycleSuspensionsTable = pgTable('lifecycle_suspensions', {
+	container_id: integer('container_id')
+		.primaryKey()
+		.references(() => containersTable.id, {
+			onDelete: 'cascade'
+		}),
+	vmid: integer('vmid').notNull(),
+	node: text('node').notNull(),
+	email: text('email').notNull(),
+	username: text('username').notNull(),
+	reason: text('reason').notNull(),
+	suspended_by: text('suspended_by').notNull(),
+	suspended_at: timestamp('suspended_at').defaultNow().notNull(),
+	restored_at: timestamp('restored_at'),
+	restored_by: text('restored_by'),
+	restore_reason: text('restore_reason')
+});
+
 export const containerSelectSchema = createSelectSchema(containersTable);
 
 export type Container = z.infer<typeof containerSelectSchema>;

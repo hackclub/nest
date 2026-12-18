@@ -10,6 +10,11 @@
 		neverShippedCsv,
 		staleColumns,
 		staleCsv,
+		asLifecycleTab,
+		suspendedColumns,
+		suspendedCsv,
+		suspensionColumns,
+		suspensionCsv,
 		toWarnColumns,
 		toWarnCsv,
 		type LifecycleRow
@@ -18,6 +23,8 @@
 	import type { PaginationState } from '@tanstack/table-core';
 	import { invalidateAll } from '$app/navigation';
 	import EmailControls from './email-controls.svelte';
+	import SuspendControls from './suspend-controls.svelte';
+	import Exemptions from './exemptions.svelte';
 
 	let { data } = $props();
 
@@ -54,6 +61,20 @@
 			email: { kind: 'never_shipped', label: 'suspension warning' }
 		},
 		{
+			id: 'toSuspend',
+			title: 'Suspension',
+			detail: 'Warned non-shippers, suspended 30 days after the warning',
+			...asLifecycleTab(lists.toSuspend, suspensionColumns, suspensionCsv),
+			fileName: 'suspension'
+		},
+		{
+			id: 'suspended',
+			title: 'Suspended',
+			detail: 'Suspended for never shipping, restored when they ship or are exempted',
+			...asLifecycleTab(lists.suspended, suspendedColumns, suspendedCsv),
+			fileName: 'suspended'
+		},
+		{
 			id: 'stale',
 			title: 'No ships in 3 months',
 			detail: 'Has shipped, but not in the last 90 days',
@@ -71,6 +92,8 @@
 	const active = $derived(tabs.find((tab) => tab.id === activeId)!);
 
 	const backfillDone = $derived(!!lists.backfill?.startsWith('finished'));
+
+	const dueCount = $derived(lists.toSuspend.filter((row) => row.suspension === 'due').length);
 
 	const pendingCount = (rows: LifecycleRow[]) =>
 		new Set(
@@ -128,9 +151,9 @@
 			{lists.backfill
 				? `The one-time Unified backfill ${lists.backfill}, but hasn't finished.`
 				: 'The one-time Unified backfill has not been run.'} Only projects approved in the last 90 days
-			are known until it does, so the shipping lists will be wrong (<code
-				>bun run unified:backfill</code
-			>).
+			are known until it does, so the shipping lists will be wrong (<code>
+				bun run unified:backfill
+			</code>).
 		</p>
 	{/if}
 
@@ -142,7 +165,7 @@
 		</p>
 	{/if}
 
-	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 		{#each tabs as tab (tab.id)}
 			<button
 				type="button"
@@ -167,6 +190,16 @@
 	{/if}
 
 	<div class="flex flex-wrap items-center justify-end gap-2">
+		<Exemptions exemptions={lists.exemptions} onChanged={invalidateAll} />
+		{#if active.id === 'toSuspend'}
+			<SuspendControls
+				due={dueCount}
+				blocked={backfillDone
+					? undefined
+					: 'Suspending is disabled until the Unified backfill finishes.'}
+				onFinished={invalidateAll}
+			/>
+		{/if}
 		{#if 'email' in active && active.email}
 			{#key active.id}
 				<EmailControls

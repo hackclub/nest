@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { desc, eq, isNull, sql } from 'drizzle-orm';
 
 import { db, schema } from '@/db';
 import { getSetting, setSetting } from '@/db-helpers';
@@ -6,11 +6,14 @@ import { checkHcaStatus } from '@/hca';
 import {
 	AGED_OUT_RESULT,
 	buildLifecycleLists,
+	buildSuspensionList,
+	findResolvedSuspensions,
 	normalizeEmail,
 	suspendAfter,
 	type LifecycleEmailKind,
 	type LifecycleMember,
-	type LifecycleRow
+	type LifecycleRow,
+	type WarningRecord
 } from '@/lifecycle-lists';
 import { getBackfillStatus } from '@/unified-sync';
 
@@ -162,28 +165,95 @@ function withEmailRecords(
 	});
 }
 
-export async function getLifecycleLists() {
-	const [members, shipRows, lastChecked, backfill, emailRows] = await Promise.all([
+export const loadShips = () =>
+	db
+		.select({
+			email: schema.unifiedShipsTable.email,
+			approvedAt: schema.unifiedShipsTable.approved_at
+		})
+		.from(schema.unifiedShipsTable);
+
+export async function loadExemptions() {
+	return db
+		.select()
+		.from(schema.lifecycleExemptionsTable)
+		.orderBy(desc(schema.lifecycleExemptionsTable.added_at));
+}
+
+export async function loadActiveSuspensions() {
+	return db
+		.select({
+			containerId: schema.lifecycleSuspensionsTable.container_id,
+			vmid: schema.lifecycleSuspensionsTable.vmid,
+			node: schema.lifecycleSuspensionsTable.node,
+			email: schema.lifecycleSuspensionsTable.email,
+			username: schema.lifecycleSuspensionsTable.username,
+			reason: schema.lifecycleSuspensionsTable.reason,
+			suspendedBy: schema.lifecycleSuspensionsTable.suspended_by,
+			suspendedAt: schema.lifecycleSuspensionsTable.suspended_at
+		})
+		.from(schema.lifecycleSuspensionsTable)
+		.where(isNull(schema.lifecycleSuspensionsTable.restored_at));
+}
+
+export async function getSuspensionState(now = new Date()) {
+	const [members, shipRows, emailRows, exemptionRows, active] = await Promise.all([
 		loadMembers(),
-		db
-			.select({
-				email: schema.unifiedShipsTable.email,
-				approvedAt: schema.unifiedShipsTable.approved_at
-			})
-			.from(schema.unifiedShipsTable),
-		getSetting(CHECKED_KEY),
-		getBackfillStatus(),
-		db.select().from(schema.lifecycleEmailsTable)
+		loadShips(),
+		db.select().from(schema.lifecycleEmailsTable),
+		loadExemptions(),
+		loadActiveSuspensions()
 	]);
 
-	const lists = buildLifecycleLists(members, shipRows, new Date());
+	const lists = buildLifecycleLists(members, shipRows, now);
+	const exempt = new Set(exemptionRows.map((row) => row.email));
+	const warnings = new Map<string, WarningRecord>(
+		emailRows
+			.filter((row) => row.kind === 'never_shipped')
+			.map((row) => [row.email, { status: row.status, sentAt: row.sent_at }])
+	);
+
+	return {
+		members,
+		shipRows,
+		emailRows,
+		exemptionRows,
+		active,
+		lists,
+		toSuspend: buildSuspensionList(
+			lists.toWarn,
+			warnings,
+			exempt,
+			new Set(active.map((row) => row.containerId)),
+			now
+		),
+		resolved: findResolvedSuspensions(active, shipRows, exempt)
+	};
+}
+
+export async function getLifecycleLists() {
+	const [state, lastChecked, backfill] = await Promise.all([
+		getSuspensionState(),
+		getSetting(CHECKED_KEY),
+		getBackfillStatus()
+	]);
+
+	const { members, lists, emailRows, exemptionRows, active, toSuspend, resolved } = state;
 	const records = new Map(emailRows.map((row) => [`${row.kind}:${row.email}`, row]));
+	const resolution = new Map(resolved.map((row) => [row.containerId, row.resolution]));
 
 	return {
 		agedOut: withEmailRecords(lists.agedOut, 'aged_out', records),
 		neverShipped: withEmailRecords(lists.neverShipped, 'never_shipped', records),
 		toWarn: withEmailRecords(lists.toWarn, 'never_shipped', records),
 		stale: withEmailRecords(lists.stale, null, records),
+		toSuspend,
+		suspended: active.map((row) => ({
+			...row,
+			resolution: resolution.get(row.containerId) ?? null,
+			emailed: records.get(`suspended:${normalizeEmail(row.email)}`)?.status ?? null
+		})),
+		exemptions: exemptionRows,
 		notChecked: members.filter((m) => m.email && !m.hcaResult).length,
 		notFound: members.filter((m) => m.hcaResult === 'not_found').length,
 		noEmail: members.filter((m) => !m.email).length,

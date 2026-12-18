@@ -15,6 +15,13 @@ export const suspendAfter = (sentAt: Date) => new Date(sentAt.getTime() + SUSPEN
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
+export const NEVER_SHIPPED_REASON = 'never_shipped';
+
+export function parseEmails(text: string) {
+	const matches = text.match(/[^\s,;:<>()[\]"']+@[^\s,;:<>()[\]"']+\.[^\s,;:<>()[\]"']+/g) ?? [];
+	return [...new Set(matches.map(normalizeEmail))];
+}
+
 export type LifecycleMember = {
 	containerId: number;
 	username: string;
@@ -75,4 +82,67 @@ export function buildLifecycleLists(
 	lists.stale.sort((a, b) => time(a.lastShippedAt) - time(b.lastShippedAt));
 
 	return lists;
+}
+
+export type SuspensionStatus = 'due' | 'waiting' | 'unconfirmed' | 'exempt' | 'suspended';
+
+export type WarningRecord = { status: string; sentAt: Date | null };
+
+export type SuspensionRow = LifecycleRow & {
+	warnedAt: Date | null;
+	suspendAfter: Date | null;
+	suspension: SuspensionStatus;
+};
+
+export function buildSuspensionList(
+	toWarn: LifecycleRow[],
+	warnings: Map<string, WarningRecord>,
+	exempt: Set<string>,
+	suspended: Set<number>,
+	now: Date
+): SuspensionRow[] {
+	const rows: SuspensionRow[] = [];
+
+	for (const row of toWarn) {
+		if (!row.email) continue;
+
+		const email = normalizeEmail(row.email);
+		const warning = warnings.get(email);
+		if (!warning || warning.status === 'failed') continue;
+
+		const warnedAt = warning.status === 'sent' ? warning.sentAt : null;
+		const deadline = warnedAt ? suspendAfter(warnedAt) : null;
+
+		let suspension: SuspensionStatus;
+		if (suspended.has(row.containerId)) suspension = 'suspended';
+		else if (exempt.has(email)) suspension = 'exempt';
+		else if (!deadline) suspension = 'unconfirmed';
+		else if (deadline > now) suspension = 'waiting';
+		else suspension = 'due';
+
+		rows.push({ ...row, warnedAt, suspendAfter: deadline, suspension });
+	}
+
+	return rows.sort((a, b) => time(a.suspendAfter) - time(b.suspendAfter));
+}
+
+export type ActiveSuspension = {
+	containerId: number;
+	email: string;
+	suspendedAt: Date;
+};
+
+export function findResolvedSuspensions<T extends ActiveSuspension>(
+	active: T[],
+	ships: { email: string; approvedAt: string | null }[],
+	exempt: Set<string>
+) {
+	const { latestByEmail } = buildShipIndex(ships);
+
+	return active.flatMap((suspension): (T & { resolution: 'shipped' | 'exempt' })[] => {
+		const email = normalizeEmail(suspension.email);
+		if (latestByEmail.has(email)) return [{ ...suspension, resolution: 'shipped' }];
+		if (exempt.has(email)) return [{ ...suspension, resolution: 'exempt' }];
+		return [];
+	});
 }

@@ -8,8 +8,11 @@ import {
 	type NodeStatus,
 	type NodeStorageStatus,
 	type NodeTaskStatus,
-	type NodeLXCPending
+	type NodeLXCPending,
+	type NodeLXCStatusStop
 } from './types/pve';
+import { isNull } from 'drizzle-orm';
+import { db as database, schema } from './db';
 
 import * as env from './env';
 import * as files from './files';
@@ -168,8 +171,45 @@ export async function getAllClusterResources() {
 	});
 }
 
-function countNodeContainers(resources: ClusterResources, node: string) {
-	return resources.filter((r) => r.type === 'lxc' && r.node === node).length;
+function countNodeContainers(
+	resources: ClusterResources,
+	node: string,
+	freed: Set<number> = new Set()
+) {
+	return resources.filter((r) => r.type === 'lxc' && r.node === node && !freed.has(r.vmid)).length;
+}
+
+export async function getFreedVmids() {
+	const rows = await database
+		.select({ vmid: schema.lifecycleSuspensionsTable.vmid })
+		.from(schema.lifecycleSuspensionsTable)
+		.where(isNull(schema.lifecycleSuspensionsTable.restored_at));
+
+	return new Set(rows.map((row) => row.vmid));
+}
+
+export async function suspendContainer(
+	ct: { node: string | null; vmid: number | null },
+	reason: string
+) {
+	if (!ct.node || !ct.vmid) throw new Error('Container has no node or vmid');
+
+	await setContainerDescription(ct, `suspend: ${reason}`);
+	await disableStartOnBoot(ct);
+
+	const status = await getContainerStatus(ct);
+	if (status?.status === 'running') {
+		const stop = await pveFetch<{ data: NodeLXCStatusStop }>(
+			`/nodes/${ct.node}/lxc/${ct.vmid}/status/stop`,
+			'POST'
+		);
+		await waitForTask(ct.node, stop.data);
+	}
+}
+
+export async function unsuspendContainer(ct: { node: string | null; vmid: number | null }) {
+	await setContainerDescription(ct, '');
+	await enableStartOnBoot(ct);
 }
 
 export async function waitForTask(node: string | null, upid: string, timeoutMs = 30000) {
@@ -240,6 +280,8 @@ export async function getNextNode() {
 		return resources;
 	};
 
+	const freed = await getFreedVmids();
+
 	const results = await Promise.allSettled(
 		config.servers.map(async (server) => {
 			const [, resources] = await Promise.all([
@@ -248,7 +290,7 @@ export async function getNextNode() {
 			]);
 			return {
 				node: server.node,
-				percent: countNodeContainers(resources, server.node) / server.maxServers
+				percent: countNodeContainers(resources, server.node, freed) / server.maxServers
 			};
 		})
 	);

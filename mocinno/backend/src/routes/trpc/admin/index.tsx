@@ -31,6 +31,14 @@ import {
 	sendLifecycleTestEmail,
 	startLifecycleEmails
 } from '@/lifecycle-mail';
+import {
+	addExemptions,
+	getSuspensionJob,
+	markRestoredByAdmin,
+	removeExemptions,
+	sendSuspensionTestEmail,
+	startLifecycleSuspensions
+} from '@/lifecycle-suspend';
 import { getContainerUsage } from '@/container-usage';
 import { render } from 'react-email';
 import ApprovedEmail from '@email/approved';
@@ -461,6 +469,39 @@ const adminRouter = router({
 				};
 			}
 		}),
+	getLifecycleSuspensionStatus: adminProcedure.query(() => getSuspensionJob()),
+	startLifecycleSuspensions: adminProcedure.mutation(async ({ ctx }) => {
+		return startLifecycleSuspensions(ctx.user.email);
+	}),
+	sendSuspensionTestEmail: adminProcedure.mutation(async ({ ctx }) => {
+		try {
+			await sendSuspensionTestEmail(ctx.user.email);
+			return { success: true, message: `Test email sent to ${ctx.user.email}` };
+		} catch (err) {
+			return {
+				success: false,
+				message: `Failed to send test email: ${err instanceof Error ? err.message : String(err)}`
+			};
+		}
+	}),
+	addLifecycleExemptions: adminProcedure
+		.input(
+			z.object({ text: z.string().max(1_000_000), note: z.string().trim().max(500).optional() })
+		)
+		.mutation(async ({ ctx, input }) => {
+			const { found, added } = await addExemptions(input.text, input.note || null, ctx.user.email);
+			return {
+				success: found > 0,
+				message:
+					found === 0 ? 'No emails found' : `${added} exempted, ${found - added} already exempt`
+			};
+		}),
+	removeLifecycleExemptions: adminProcedure
+		.input(z.object({ emails: z.array(z.string()).min(1) }))
+		.mutation(async ({ input }) => {
+			const removed = await removeExemptions(input.emails);
+			return { success: true, message: `${removed} exemptions removed` };
+		}),
 	getProjectStats: viewerProcedure.query(async () => {
 		const [projectRows, containerRows] = await Promise.all([
 			db
@@ -601,7 +642,7 @@ const adminRouter = router({
 	}),
 	toggleSuspend: adminProcedure
 		.input(z.object({ id: z.int(), reason: z.string().optional().default('Suspended by admin') }))
-		.mutation(async ({ input }) => {
+		.mutation(async ({ ctx, input }) => {
 			const container = await db.query.containersTable.findFirst({
 				where: {
 					id: input.id
@@ -636,6 +677,7 @@ const adminRouter = router({
 			} else {
 				await setContainerDescription(container, '');
 				await enableStartOnBoot(container);
+				await markRestoredByAdmin(container.id, ctx.user.email);
 
 				return { success: true, message: `Container ${container.vmid} unsuspended` };
 			}

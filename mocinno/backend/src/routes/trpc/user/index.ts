@@ -3,7 +3,7 @@ import { authedProcedure } from '@/modules/trpc';
 
 import { db, schema } from '@/db';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import * as dbHelpers from '@/db-helpers';
 import {
 	getContainerIP,
@@ -71,7 +71,19 @@ const userRouter = router({
 
 		const suspended = await isContainerSuspended(container);
 
-		return { ...container, status, suspended };
+		const [lifecycle] = suspended
+			? await db
+					.select({ reason: schema.lifecycleSuspensionsTable.reason })
+					.from(schema.lifecycleSuspensionsTable)
+					.where(
+						and(
+							eq(schema.lifecycleSuspensionsTable.container_id, container.id),
+							isNull(schema.lifecycleSuspensionsTable.restored_at)
+						)
+					)
+			: [];
+
+		return { ...container, status, suspended, suspensionReason: lifecycle?.reason ?? null };
 	}),
 	exitSudo: authedProcedure.mutation(async ({ ctx }) => {
 		const result = await db
