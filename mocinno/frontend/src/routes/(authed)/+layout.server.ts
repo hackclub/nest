@@ -46,6 +46,7 @@ export const load: LayoutServerLoad = loadFlash(async ({ locals, cookies }) => {
 		},
 		container,
 		admin: await trpc.isAdmin.query(),
-		viewer: await trpc.isViewer.query()
+		viewer: await trpc.isViewer.query(),
+		reviewer: await trpc.isReviewer.query()
 	};
 });

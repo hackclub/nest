@@ -28,6 +28,11 @@ const VIEWER_EMAILS = (env.VIEWER_EMAILS || '')
 	.map((e) => e.trim().toLowerCase())
 	.filter(Boolean);
 
+const REVIEWER_EMAILS = (env.REVIEWER_EMAILS || '')
+	.split(',')
+	.map((e) => e.trim().toLowerCase())
+	.filter(Boolean);
+
 const RESERVED_IPS = new Set([
 	'10.60.0.1',
 	'10.60.0.2',
@@ -90,6 +95,10 @@ export function isAdmin(email: string) {
 
 export function isViewer(email: string) {
 	return isAdmin(email) || VIEWER_EMAILS.includes(email?.toLowerCase());
+}
+
+export function isReviewer(email: string) {
+	return isAdmin(email) || REVIEWER_EMAILS.includes(email?.toLowerCase());
 }
 
 export async function findContainerBySub(sub: string) {

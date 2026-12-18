@@ -8,7 +8,11 @@
 	import MenuIcon from '@lucide/svelte/icons/menu';
 	import type { ResolvedPathname } from '$app/types';
 
-	let { admin, viewer }: { admin: boolean; viewer: boolean } = $props();
+	let {
+		admin,
+		viewer,
+		reviewer
+	}: { admin: boolean; viewer: boolean; reviewer: boolean } = $props();
 	let isMobileNavOpen = $state(false);
 
 	const container = getContainerContext();
@@ -29,11 +33,17 @@
 		}
 
 		if (page.url.pathname.startsWith('/admin')) {
+			if (!admin && !viewer) {
+				return [{ label: 'Applications', href: resolve('/(authed)/admin/applications') }];
+			}
+
 			return [
 				{ label: 'Stats', href: resolve('/(authed)/admin') },
+				...(admin || reviewer
+					? [{ label: 'Applications', href: resolve('/(authed)/admin/applications') }]
+					: []),
 				...(admin
 					? [
-							{ label: 'Applications', href: resolve('/(authed)/admin/applications') },
 							{ label: 'Invites', href: resolve('/(authed)/admin/invites') },
 							{ label: 'Containers', href: resolve('/(authed)/admin/containers') },
 							{ label: 'Lifecycle', href: resolve('/(authed)/admin/lifecycle') },
@@ -54,7 +64,13 @@
 <header class="sticky top-0 z-50 flex w-full items-center border-b bg-background">
 	<div class="flex h-(--header-height) w-full items-center gap-2 px-4">
 		<span class="font-bold">
-			{page.url.pathname.startsWith('/admin') ? (admin ? 'Nest Admin' : 'Nest Stats') : 'Nest'}
+			{page.url.pathname.startsWith('/admin')
+				? admin
+					? 'Nest Admin'
+					: viewer
+						? 'Nest Stats'
+						: 'Nest Review'
+				: 'Nest'}
 		</span>
 		<div class="ms-auto flex w-auto md:hidden">
 			<button
@@ -92,6 +108,11 @@
 				{:else if viewer}
 					<Button href={resolve('/(authed)/admin')}>
 						<span class="rainbow-text">Stats Panel</span>
+					</Button>
+				{/if}
+				{#if reviewer && !admin}
+					<Button href={resolve('/(authed)/admin/applications')}>
+						<span class="rainbow-text">Review Panel</span>
 					</Button>
 				{/if}
 			{:else}
@@ -142,6 +163,15 @@
 							class="w-full justify-start"
 						>
 							<span class="rainbow-text">Stats Panel</span>
+						</Button>
+					{/if}
+					{#if reviewer && !admin}
+						<Button
+							href={resolve('/(authed)/admin/applications')}
+							onclick={() => (isMobileNavOpen = false)}
+							class="w-full justify-start"
+						>
+							<span class="rainbow-text">Review Panel</span>
 						</Button>
 					{/if}
 				{:else}

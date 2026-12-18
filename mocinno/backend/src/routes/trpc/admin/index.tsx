@@ -1,5 +1,5 @@
 import { router } from '@/modules/trpc';
-import { adminProcedure, viewerProcedure } from '@/modules/trpc';
+import { adminProcedure, reviewerProcedure, viewerProcedure } from '@/modules/trpc';
 
 import { z } from 'zod';
 import { db, schema } from '@/db';
@@ -291,7 +291,7 @@ const adminRouter = router({
 
 			return { data: usersWithStatus, count: totalContainers, pageCount };
 		}),
-	getApplications: adminProcedure
+	getApplications: reviewerProcedure
 		.input(
 			z.object({
 				query: z.string().optional(),
@@ -640,7 +640,7 @@ const adminRouter = router({
 				return { success: true, message: `Container ${container.vmid} unsuspended` };
 			}
 		}),
-	processApplication: adminProcedure
+	processApplication: reviewerProcedure
 		.input(applicationReviewSchema)
 		.mutation(async ({ ctx, input }) => {
 			const application = await db.query.applicationsTable.findFirst({
