@@ -18,8 +18,8 @@ import {
 
 const DAY = 24 * 60 * 60 * 1000;
 const RECENT_SYNC_DAYS = 90;
-// airbridge times out on the whole window at once, so it's fetched in 30-day chunks
-const RECENT_SYNC_CHUNKS = 3;
+// airbridge times out on the whole window at once, so it's fetched in chunks
+const RECENT_SYNC_CHUNKS = 9;
 const INSERT_BATCH = 1000;
 
 const BACKFILLED_KEY = 'unified_backfill';
