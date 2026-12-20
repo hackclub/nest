@@ -237,11 +237,7 @@ export const lifecycleExemptionsTable = pgTable('lifecycle_exemptions', {
 });
 
 export const lifecycleSuspensionsTable = pgTable('lifecycle_suspensions', {
-	container_id: integer('container_id')
-		.primaryKey()
-		.references(() => containersTable.id, {
-			onDelete: 'cascade'
-		}),
+	container_id: integer('container_id').primaryKey(),
 	vmid: integer('vmid').notNull(),
 	node: text('node').notNull(),
 	email: text('email').notNull(),

@@ -191,12 +191,16 @@ export async function getAllClusterResources() {
 	});
 }
 
+export const EXPECTED_RESTORE_RATE = 0.5;
+
 function countNodeContainers(
 	resources: ClusterResources,
 	node: string,
 	freed: Set<number> = new Set()
 ) {
-	return resources.filter((r) => r.type === 'lxc' && r.node === node && !freed.has(r.vmid)).length;
+	return resources
+		.filter((r) => r.type === 'lxc' && r.node === node)
+		.reduce((total, r) => total + (freed.has(r.vmid) ? EXPECTED_RESTORE_RATE : 1), 0);
 }
 
 export async function getFreedVmids() {

@@ -183,6 +183,22 @@
 		{/each}
 	</div>
 
+	{#if active.id === 'suspended' || active.id === 'toSuspend'}
+		{@const stats = lists.suspensionStats}
+		{@const restored = stats.restored.shipped + stats.restored.exempt + stats.restored.admin}
+		<p class="text-sm text-muted-foreground">
+			{stats.total.toLocaleString()} suspended so far: {stats.active.toLocaleString()} still suspended,
+			{restored.toLocaleString()} restored ({stats.restored.shipped} shipped, {stats.restored
+				.exempt}
+			exempt, {stats.restored.admin} by admin), {stats.purged} purged. Restore rate {stats.restoreRate ===
+			null
+				? 'unknown'
+				: `${Math.round(stats.restoreRate * 100)}%`}, assumed {Math.round(
+				stats.assumedRate * 100
+			)}%.
+		</p>
+	{/if}
+
 	{#if authGaps.length > 0}
 		<p class="text-sm text-muted-foreground">
 			The aged-out list may be missing containers: {authGaps.join(', ')}.

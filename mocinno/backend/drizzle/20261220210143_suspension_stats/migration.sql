@@ -1,0 +1,1 @@
+ALTER TABLE "lifecycle_suspensions" DROP CONSTRAINT "lifecycle_suspensions_container_id_containers_id_fkey";

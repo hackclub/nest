@@ -13,7 +13,7 @@ type PurgeResult = { success: boolean; message: string };
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-async function deleteAccountData(container: schema.Container, purgeId: number) {
+async function deleteAccountData(container: schema.Container, purgeId: number, purgedBy: string) {
 	const [user] = container.user_id
 		? await db.select().from(schema.user).where(eq(schema.user.id, container.user_id))
 		: [];
@@ -68,6 +68,16 @@ async function deleteAccountData(container: schema.Container, purgeId: number) {
 		if (ownApplications) await tx.delete(schema.applicationsTable).where(ownApplications);
 		await tx.delete(schema.containersTable).where(eq(schema.containersTable.id, container.id));
 		if (user) await tx.delete(schema.user).where(eq(schema.user.id, user.id));
+
+		await tx
+			.update(schema.lifecycleSuspensionsTable)
+			.set({ restored_at: new Date(), restored_by: purgedBy, restore_reason: 'purged' })
+			.where(
+				and(
+					eq(schema.lifecycleSuspensionsTable.container_id, container.id),
+					isNull(schema.lifecycleSuspensionsTable.restored_at)
+				)
+			);
 
 		await tx
 			.update(purges)
@@ -141,7 +151,7 @@ export async function purgeContainer(input: {
 		try {
 			if (exists) await destroyContainer({ ...ct, username: container.username });
 			await deleteEmailAccount(container.username);
-			await deleteAccountData(container, purgeId);
+			await deleteAccountData(container, purgeId, input.by);
 		} catch (err) {
 			const message = errorMessage(err);
 			await db.update(purges).set({ error: message }).where(eq(purges.id, purgeId));

@@ -8,6 +8,7 @@ import {
 	buildLifecycleLists,
 	buildSuspensionList,
 	findResolvedSuspensions,
+	NEVER_SHIPPED_REASON,
 	normalizeEmail,
 	suspendAfter,
 	type LifecycleEmailKind,
@@ -15,6 +16,7 @@ import {
 	type LifecycleRow,
 	type WarningRecord
 } from '@/lifecycle-lists';
+import { EXPECTED_RESTORE_RATE } from '@/pve-utils';
 import { getBackfillStatus } from '@/unified-sync';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -231,11 +233,42 @@ export async function getSuspensionState(now = new Date()) {
 	};
 }
 
+async function loadSuspensionStats() {
+	const rows = await db
+		.select({
+			reason: schema.lifecycleSuspensionsTable.restore_reason,
+			ended: sql<boolean>`${schema.lifecycleSuspensionsTable.restored_at} is not null`,
+			count: sql<number>`count(*)::int`
+		})
+		.from(schema.lifecycleSuspensionsTable)
+		.where(eq(schema.lifecycleSuspensionsTable.reason, NEVER_SHIPPED_REASON))
+		.groupBy(
+			schema.lifecycleSuspensionsTable.restore_reason,
+			sql`${schema.lifecycleSuspensionsTable.restored_at} is not null`
+		);
+
+	const count = (reason: string) =>
+		rows.filter((row) => row.ended && row.reason === reason).reduce((n, row) => n + row.count, 0);
+	const total = rows.reduce((n, row) => n + row.count, 0);
+	const restored = { shipped: count('shipped'), exempt: count('exempt'), admin: count('admin') };
+	const restoredTotal = restored.shipped + restored.exempt + restored.admin;
+
+	return {
+		total,
+		active: rows.filter((row) => !row.ended).reduce((n, row) => n + row.count, 0),
+		restored,
+		purged: count('purged'),
+		restoreRate: total > 0 ? restoredTotal / total : null,
+		assumedRate: EXPECTED_RESTORE_RATE
+	};
+}
+
 export async function getLifecycleLists() {
-	const [state, lastChecked, backfill] = await Promise.all([
+	const [state, lastChecked, backfill, suspensionStats] = await Promise.all([
 		getSuspensionState(),
 		getSetting(CHECKED_KEY),
-		getBackfillStatus()
+		getBackfillStatus(),
+		loadSuspensionStats()
 	]);
 
 	const { members, lists, emailRows, exemptionRows, active, toSuspend, resolved } = state;
@@ -254,6 +287,7 @@ export async function getLifecycleLists() {
 			emailed: records.get(`suspended:${normalizeEmail(row.email)}`)?.status ?? null
 		})),
 		exemptions: exemptionRows,
+		suspensionStats,
 		notChecked: members.filter((m) => m.email && !m.hcaResult).length,
 		notFound: members.filter((m) => m.hcaResult === 'not_found').length,
 		noEmail: members.filter((m) => !m.email).length,
