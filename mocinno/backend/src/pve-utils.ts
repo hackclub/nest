@@ -8,8 +8,12 @@ import {
 	type NodeStatus,
 	type NodeStorageStatus,
 	type NodeTaskStatus,
-	type NodeLXCPending
+	type NodeLXCPending,
+	type NodeLXCStatusStop,
+	type NodeLXCDelete
 } from './types/pve';
+import { and, isNotNull, isNull } from 'drizzle-orm';
+import { db as database, schema } from './db';
 
 import * as env from './env';
 import * as files from './files';
@@ -50,13 +54,32 @@ export async function pveFetch<T>(
 		options.body = params;
 	}
 
-	const res = await fetch(url, options);
+	let res: Response;
+	try {
+		res = await fetch(url, options);
+	} catch (err) {
+		throw new PveUnreachableError(node ?? endpoint.url ?? 'Proxmox', err);
+	}
 	if (!res.ok) {
 		const err = await res.text();
 		throw new Error(`PVE API Error: ${res.status} - ${err}`);
 	}
 
 	return res.json() as Promise<T>;
+}
+
+export class PveUnreachableError extends Error {
+	constructor(
+		readonly target: string,
+		cause: unknown
+	) {
+		super(`Could not reach ${target}: ${cause instanceof Error ? cause.message : String(cause)}`);
+	}
+}
+
+export async function fetchContainerConfig(ct: { node: string; vmid: number }) {
+	const config = await pveFetch<{ data: NodeLXCConfig }>(`/nodes/${ct.node}/lxc/${ct.vmid}/config`);
+	return config.data;
 }
 
 export async function getContainerConfig(ct: { node: string | null; vmid: number | null }) {
@@ -76,6 +99,20 @@ export async function isContainerSuspended(ct: { node: string | null; vmid: numb
 	return config?.description?.toLowerCase().includes('suspend') ?? false;
 }
 
+export const NEVER_SHIPPED_SUSPENSION = 'never shipped';
+
+export const NEVER_SHIPPED_MESSAGE =
+	"Your container has been suspended since you haven't shipped a project to Hack Club. Ship a project to any program to get it back; your email has more details, and you can contact nest@hackclub.com with any questions.";
+
+export async function getSuspensionMessage(
+	ct: { node: string | null; vmid: number | null },
+	fallback = 'Your container is suspended. Contact an admin.'
+) {
+	const description = (await getContainerConfig(ct))?.description?.trim();
+	if (!description?.toLowerCase().includes('suspend')) return null;
+	return description === `suspend: ${NEVER_SHIPPED_SUSPENSION}` ? NEVER_SHIPPED_MESSAGE : fallback;
+}
+
 export async function setContainerDescription(
 	ct: { node: string | null; vmid: number | null },
 	description: string
@@ -83,20 +120,6 @@ export async function setContainerDescription(
 	if (!ct.node || !ct.vmid) return;
 	await pveFetch(`/nodes/${ct.node}/lxc/${ct.vmid}/config`, 'PUT', {
 		description
-	});
-}
-
-export async function enableStartOnBoot(ct: { node: string | null; vmid: number | null }) {
-	if (!ct.node || !ct.vmid) return;
-	await pveFetch(`/nodes/${ct.node}/lxc/${ct.vmid}/config`, 'PUT', {
-		onboot: 1
-	});
-}
-
-export async function disableStartOnBoot(ct: { node: string | null; vmid: number | null }) {
-	if (!ct.node || !ct.vmid) return;
-	await pveFetch(`/nodes/${ct.node}/lxc/${ct.vmid}/config`, 'PUT', {
-		onboot: 0
 	});
 }
 
@@ -168,8 +191,98 @@ export async function getAllClusterResources() {
 	});
 }
 
-function countNodeContainers(resources: ClusterResources, node: string) {
-	return resources.filter((r) => r.type === 'lxc' && r.node === node).length;
+export const EXPECTED_RESTORE_RATE = 0.5;
+
+function countNodeContainers(
+	resources: ClusterResources,
+	node: string,
+	freed: Set<number> = new Set()
+) {
+	return resources
+		.filter((r) => r.type === 'lxc' && r.node === node)
+		.reduce((total, r) => total + (freed.has(r.vmid) ? EXPECTED_RESTORE_RATE : 1), 0);
+}
+
+export async function getFreedVmids() {
+	const rows = await database
+		.select({ vmid: schema.lifecycleSuspensionsTable.vmid })
+		.from(schema.lifecycleSuspensionsTable)
+		.where(
+			and(
+				isNull(schema.lifecycleSuspensionsTable.restored_at),
+				isNotNull(schema.lifecycleSuspensionsTable.confirmed_at)
+			)
+		);
+
+	return new Set(rows.map((row) => row.vmid));
+}
+
+export async function suspendContainer(
+	ct: { node: string | null; vmid: number | null },
+	reason: string
+) {
+	if (!ct.node || !ct.vmid) throw new Error('Container has no node or vmid');
+
+	await pveFetch(`/nodes/${ct.node}/lxc/${ct.vmid}/config`, 'PUT', {
+		description: `suspend: ${reason}`,
+		onboot: 0
+	});
+	await stopContainer({ node: ct.node, vmid: ct.vmid });
+}
+
+async function currentStatus(ct: { node: string; vmid: number }) {
+	const current = await pveFetch<{ data: NodeLXCStatusCurrent }>(
+		`/nodes/${ct.node}/lxc/${ct.vmid}/status/current`
+	);
+	return current.data.status;
+}
+
+export async function stopContainer(ct: { node: string; vmid: number }) {
+	if ((await currentStatus(ct)) === 'stopped') return;
+
+	const stop = await pveFetch<{ data: NodeLXCStatusStop }>(
+		`/nodes/${ct.node}/lxc/${ct.vmid}/status/stop`,
+		'POST'
+	);
+	await waitForTask(ct.node, stop.data);
+
+	const status = await currentStatus(ct);
+	if (status !== 'stopped') throw new Error(`Container is still ${status} after stopping`);
+}
+
+export async function unsuspendContainer(ct: { node: string | null; vmid: number | null }) {
+	if (!ct.node || !ct.vmid) throw new Error('Container has no node or vmid');
+	await pveFetch(`/nodes/${ct.node}/lxc/${ct.vmid}/config`, 'PUT', { description: '', onboot: 1 });
+}
+
+export async function containerExists(ct: { node: string; vmid: number }) {
+	const resources = await pveFetch<{ data: ClusterResources }>(
+		'/cluster/resources?type=vm',
+		'GET',
+		null,
+		ct.node
+	);
+	return resources.data.some((resource) => resource.vmid === ct.vmid);
+}
+
+export async function destroyContainer(ct: { node: string; vmid: number; username: string }) {
+	await stopContainer(ct);
+
+	const backups = await pveFetch<{ data: Backup[] }>(
+		`/nodes/${ct.node}/storage/pbs/content?vmid=${ct.vmid}&content=backup`
+	);
+	for (const backup of backups.data.filter((b) => b.notes === ct.username)) {
+		await pveFetch(
+			`/nodes/${ct.node}/storage/pbs/content/${encodeURIComponent(backup.volid)}`,
+			'DELETE'
+		);
+	}
+
+	const destroy = await pveFetch<{ data: NodeLXCDelete }>(
+		`/nodes/${ct.node}/lxc/${ct.vmid}?purge=1&destroy-unreferenced-disks=1`,
+		'DELETE'
+	);
+	await waitForTask(ct.node, destroy.data, 120000);
 }
 
 export async function waitForTask(node: string | null, upid: string, timeoutMs = 30000) {
@@ -240,6 +353,8 @@ export async function getNextNode() {
 		return resources;
 	};
 
+	const freed = await getFreedVmids();
+
 	const results = await Promise.allSettled(
 		config.servers.map(async (server) => {
 			const [, resources] = await Promise.all([
@@ -248,7 +363,7 @@ export async function getNextNode() {
 			]);
 			return {
 				node: server.node,
-				percent: countNodeContainers(resources, server.node) / server.maxServers
+				percent: countNodeContainers(resources, server.node, freed) / server.maxServers
 			};
 		})
 	);

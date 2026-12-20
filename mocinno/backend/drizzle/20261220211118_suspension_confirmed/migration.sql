@@ -1,0 +1,1 @@
+ALTER TABLE "lifecycle_suspensions" ADD COLUMN "confirmed_at" timestamp;

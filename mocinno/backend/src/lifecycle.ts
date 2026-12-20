@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import { db, schema } from '@/db';
 import { getSetting, setSetting } from '@/db-helpers';
@@ -6,12 +6,17 @@ import { checkHcaStatus } from '@/hca';
 import {
 	AGED_OUT_RESULT,
 	buildLifecycleLists,
+	buildSuspensionList,
+	findResolvedSuspensions,
+	NEVER_SHIPPED_REASON,
 	normalizeEmail,
 	suspendAfter,
 	type LifecycleEmailKind,
 	type LifecycleMember,
-	type LifecycleRow
+	type LifecycleRow,
+	type WarningRecord
 } from '@/lifecycle-lists';
+import { EXPECTED_RESTORE_RATE } from '@/pve-utils';
 import { getBackfillStatus } from '@/unified-sync';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -162,28 +167,174 @@ function withEmailRecords(
 	});
 }
 
-export async function getLifecycleLists() {
-	const [members, shipRows, lastChecked, backfill, emailRows] = await Promise.all([
+export const loadShips = () =>
+	db
+		.select({
+			email: schema.unifiedShipsTable.email,
+			approvedAt: schema.unifiedShipsTable.approved_at
+		})
+		.from(schema.unifiedShipsTable);
+
+export async function loadExemptions() {
+	return db
+		.select()
+		.from(schema.lifecycleExemptionsTable)
+		.orderBy(desc(schema.lifecycleExemptionsTable.added_at));
+}
+
+export async function loadActiveSuspensions() {
+	return db
+		.select({
+			containerId: schema.lifecycleSuspensionsTable.container_id,
+			vmid: schema.lifecycleSuspensionsTable.vmid,
+			node: schema.lifecycleSuspensionsTable.node,
+			email: schema.lifecycleSuspensionsTable.email,
+			username: schema.lifecycleSuspensionsTable.username,
+			reason: schema.lifecycleSuspensionsTable.reason,
+			suspendedBy: schema.lifecycleSuspensionsTable.suspended_by,
+			suspendedAt: schema.lifecycleSuspensionsTable.suspended_at,
+			confirmedAt: schema.lifecycleSuspensionsTable.confirmed_at
+		})
+		.from(schema.lifecycleSuspensionsTable)
+		.where(isNull(schema.lifecycleSuspensionsTable.restored_at));
+}
+
+export async function getSuspensionState(now = new Date()) {
+	const [members, shipRows, emailRows, exemptionRows, active] = await Promise.all([
 		loadMembers(),
-		db
-			.select({
-				email: schema.unifiedShipsTable.email,
-				approvedAt: schema.unifiedShipsTable.approved_at
-			})
-			.from(schema.unifiedShipsTable),
-		getSetting(CHECKED_KEY),
-		getBackfillStatus(),
-		db.select().from(schema.lifecycleEmailsTable)
+		loadShips(),
+		db.select().from(schema.lifecycleEmailsTable),
+		loadExemptions(),
+		loadActiveSuspensions()
 	]);
 
-	const lists = buildLifecycleLists(members, shipRows, new Date());
+	const lists = buildLifecycleLists(members, shipRows, now);
+	const exempt = new Set(exemptionRows.map((row) => row.email));
+	const warnings = new Map<string, WarningRecord>(
+		emailRows
+			.filter((row) => row.kind === 'never_shipped')
+			.map((row) => [row.email, { status: row.status, sentAt: row.sent_at }])
+	);
+
+	const confirmed = active.filter((row) => row.confirmedAt);
+
+	return {
+		members,
+		shipRows,
+		emailRows,
+		exemptionRows,
+		active,
+		confirmed,
+		lists,
+		toSuspend: buildSuspensionList(
+			lists.toWarn,
+			warnings,
+			exempt,
+			new Set(confirmed.map((row) => row.containerId)),
+			now
+		),
+		resolved: findResolvedSuspensions(active, shipRows, exempt)
+	};
+}
+
+type ActiveSuspensionRow = Awaited<ReturnType<typeof loadActiveSuspensions>>[number];
+
+const currentEmailStatus = (record: EmailRecord | undefined, since: Date) =>
+	record && record.updated_at >= since ? record.status : null;
+
+export function pendingSuspensionEmails(
+	confirmed: ActiveSuspensionRow[],
+	emailRows: EmailRecord[]
+) {
+	const records = new Map(
+		emailRows.filter((row) => row.kind === 'suspended').map((row) => [row.email, row])
+	);
+	const pending = new Map<
+		string,
+		{ containerId: number; vmid: number; email: string; username: string }
+	>();
+
+	for (const row of confirmed) {
+		if (row.reason !== NEVER_SHIPPED_REASON) continue;
+		const email = normalizeEmail(row.email);
+		if (pending.has(email)) continue;
+		const status = currentEmailStatus(records.get(email), row.suspendedAt);
+		if (status === 'sent' || status === 'sending') continue;
+		pending.set(email, {
+			containerId: row.containerId,
+			vmid: row.vmid,
+			email,
+			username: row.username
+		});
+	}
+
+	return [...pending.values()];
+}
+
+async function loadSuspensionStats() {
+	const rows = await db
+		.select({
+			reason: schema.lifecycleSuspensionsTable.restore_reason,
+			ended: sql<boolean>`${schema.lifecycleSuspensionsTable.restored_at} is not null`,
+			count: sql<number>`count(*)::int`
+		})
+		.from(schema.lifecycleSuspensionsTable)
+		.where(
+			and(
+				eq(schema.lifecycleSuspensionsTable.reason, NEVER_SHIPPED_REASON),
+				isNotNull(schema.lifecycleSuspensionsTable.confirmed_at)
+			)
+		)
+		.groupBy(
+			schema.lifecycleSuspensionsTable.restore_reason,
+			sql`${schema.lifecycleSuspensionsTable.restored_at} is not null`
+		);
+
+	const count = (reason: string) =>
+		rows.filter((row) => row.ended && row.reason === reason).reduce((n, row) => n + row.count, 0);
+	const total = rows.reduce((n, row) => n + row.count, 0);
+	const restored = { shipped: count('shipped'), exempt: count('exempt'), admin: count('admin') };
+	const restoredTotal = restored.shipped + restored.exempt + restored.admin;
+
+	return {
+		total,
+		active: rows.filter((row) => !row.ended).reduce((n, row) => n + row.count, 0),
+		restored,
+		purged: count('purged'),
+		restoreRate: total > 0 ? restoredTotal / total : null,
+		assumedRate: EXPECTED_RESTORE_RATE
+	};
+}
+
+export async function getLifecycleLists() {
+	const [state, lastChecked, backfill, suspensionStats] = await Promise.all([
+		getSuspensionState(),
+		getSetting(CHECKED_KEY),
+		getBackfillStatus(),
+		loadSuspensionStats()
+	]);
+
+	const { members, lists, emailRows, exemptionRows, confirmed, toSuspend, resolved } = state;
 	const records = new Map(emailRows.map((row) => [`${row.kind}:${row.email}`, row]));
+	const resolution = new Map(resolved.map((row) => [row.containerId, row.resolution]));
 
 	return {
 		agedOut: withEmailRecords(lists.agedOut, 'aged_out', records),
 		neverShipped: withEmailRecords(lists.neverShipped, 'never_shipped', records),
 		toWarn: withEmailRecords(lists.toWarn, 'never_shipped', records),
 		stale: withEmailRecords(lists.stale, null, records),
+		toSuspend,
+		suspended: confirmed.map((row) => ({
+			...row,
+			resolution: resolution.get(row.containerId) ?? null,
+			emailed: currentEmailStatus(
+				records.get(`suspended:${normalizeEmail(row.email)}`),
+				row.suspendedAt
+			)
+		})),
+		pendingEmails: pendingSuspensionEmails(confirmed, emailRows).length,
+		exemptions: exemptionRows,
+		suspensionStats,
 		notChecked: members.filter((m) => m.email && !m.hcaResult).length,
 		notFound: members.filter((m) => m.hcaResult === 'not_found').length,
 		noEmail: members.filter((m) => !m.email).length,

@@ -1,0 +1,36 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ff897a01-da3d-46c2-a503-2bb5a9f6e6a5",
+  "prevIds": [
+    "42604340-f0f8-4aa5-963d-1dc90cd8e980"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "lifecycle_suspensions"
+      ],
+      "writes": [
+        "s|fk|public.lifecycle_suspensions.lifecycle_suspensions_container_id_containers_id_fkey",
+        "n|fk|public.lifecycle_suspensions.lifecycle_suspensions_container_id_containers_id_fkey",
+        "e|fk|public.lifecycle_suspensions.lifecycle_suspensions_container_id_containers_id_fkey",
+        "n|con|public.lifecycle_suspensions.lifecycle_suspensions_container_id_containers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.lifecycle_suspensions",
+        "n|sch|public",
+        "e|col|public.lifecycle_suspensions.container_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"lifecycle_suspensions\",\"lifecycle_suspensions_container_id_containers_id_fkey\"]"
+    }
+  ]
+}

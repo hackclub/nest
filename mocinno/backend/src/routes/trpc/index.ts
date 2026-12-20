@@ -17,6 +17,9 @@ export const appRouter = router({
 	isReviewer: authedProcedure.query(async ({ ctx }) => {
 		return dbHelpers.isReviewer(ctx.user.email);
 	}),
+	isSuperadmin: authedProcedure.query(async ({ ctx }) => {
+		return dbHelpers.isSuperadmin(ctx.user.email);
+	}),
 	user: userRouter,
 	admin: adminRouter,
 	application: applicationRouter,

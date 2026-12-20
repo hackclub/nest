@@ -20,6 +20,7 @@ import {
 	getContainerIP,
 	getContainerStatus,
 	isContainerSuspended,
+	getSuspensionMessage,
 	pveFetch,
 	waitForTask
 } from '@/pve-utils';
@@ -202,12 +203,13 @@ const handler = createMcpHandler(() => {
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					content: [
 						{
 							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
+							text: suspension
 						}
 					]
 				};
@@ -257,12 +259,13 @@ const handler = createMcpHandler(() => {
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					content: [
 						{
 							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
+							text: suspension
 						}
 					]
 				};
@@ -312,12 +315,13 @@ const handler = createMcpHandler(() => {
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					content: [
 						{
 							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
+							text: suspension
 						}
 					]
 				};
@@ -371,12 +375,13 @@ const handler = createMcpHandler(() => {
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					content: [
 						{
 							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
+							text: suspension
 						}
 					]
 				};
@@ -478,12 +483,13 @@ const handler = createMcpHandler(() => {
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					content: [
 						{
 							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
+							text: suspension
 						}
 					]
 				};

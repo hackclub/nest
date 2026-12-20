@@ -31,7 +31,9 @@ export const columns = columnHelper.columns([
 		cell: ({ row }) => {
 			return renderComponent(ContainersTableActions, {
 				id: row.original.id,
-				suspended: row.original.suspended
+				username: row.original.username,
+				suspended: row.original.suspended,
+				purgePending: row.original.purgePending
 			});
 		},
 		header: 'Actions'

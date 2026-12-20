@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "110b66a1-328c-42cd-8788-ca3d9f62f733",
+  "prevIds": [
+    "ff897a01-da3d-46c2-a503-2bb5a9f6e6a5"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "lifecycle_suspensions",
+        "confirmed_at"
+      ],
+      "writes": [
+        "s|col|public.lifecycle_suspensions.confirmed_at",
+        "n|col|public.lifecycle_suspensions.confirmed_at",
+        "e|col|public.lifecycle_suspensions.confirmed_at"
+      ],
+      "reads": [
+        "n|tbl|public.lifecycle_suspensions",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lifecycle_suspensions",
+        "name": "confirmed_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

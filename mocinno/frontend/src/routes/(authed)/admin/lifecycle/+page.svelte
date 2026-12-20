@@ -10,6 +10,11 @@
 		neverShippedCsv,
 		staleColumns,
 		staleCsv,
+		asLifecycleTab,
+		suspendedColumns,
+		suspendedCsv,
+		suspensionColumns,
+		suspensionCsv,
 		toWarnColumns,
 		toWarnCsv,
 		type LifecycleRow
@@ -18,6 +23,9 @@
 	import type { PaginationState } from '@tanstack/table-core';
 	import { invalidateAll } from '$app/navigation';
 	import EmailControls from './email-controls.svelte';
+	import SuspendControls from './suspend-controls.svelte';
+	import Exemptions from './exemptions.svelte';
+	import RetryEmails from './retry-emails.svelte';
 
 	let { data } = $props();
 
@@ -54,6 +62,20 @@
 			email: { kind: 'never_shipped', label: 'suspension warning' }
 		},
 		{
+			id: 'toSuspend',
+			title: 'Suspension',
+			detail: 'Warned 30+ days ago, still no ships',
+			...asLifecycleTab(lists.toSuspend, suspensionColumns, suspensionCsv),
+			fileName: 'suspension'
+		},
+		{
+			id: 'suspended',
+			title: 'Suspended',
+			detail: 'Restored once they ship or are exempted',
+			...asLifecycleTab(lists.suspended, suspendedColumns, suspendedCsv),
+			fileName: 'suspended'
+		},
+		{
 			id: 'stale',
 			title: 'No ships in 3 months',
 			detail: 'Has shipped, but not in the last 90 days',
@@ -71,6 +93,8 @@
 	const active = $derived(tabs.find((tab) => tab.id === activeId)!);
 
 	const backfillDone = $derived(!!lists.backfill?.startsWith('finished'));
+
+	const dueCount = $derived(lists.toSuspend.filter((row) => row.suspension === 'due').length);
 
 	const pendingCount = (rows: LifecycleRow[]) =>
 		new Set(
@@ -128,9 +152,9 @@
 			{lists.backfill
 				? `The one-time Unified backfill ${lists.backfill}, but hasn't finished.`
 				: 'The one-time Unified backfill has not been run.'} Only projects approved in the last 90 days
-			are known until it does, so the shipping lists will be wrong (<code
-				>bun run unified:backfill</code
-			>).
+			are known until it does, so the shipping lists will be wrong (<code>
+				bun run unified:backfill
+			</code>).
 		</p>
 	{/if}
 
@@ -142,7 +166,7 @@
 		</p>
 	{/if}
 
-	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 		{#each tabs as tab (tab.id)}
 			<button
 				type="button"
@@ -160,6 +184,22 @@
 		{/each}
 	</div>
 
+	{#if active.id === 'suspended' || active.id === 'toSuspend'}
+		{@const stats = lists.suspensionStats}
+		{@const restored = stats.restored.shipped + stats.restored.exempt + stats.restored.admin}
+		<p class="text-sm text-muted-foreground">
+			{stats.total.toLocaleString()} suspended so far: {stats.active.toLocaleString()} still suspended,
+			{restored.toLocaleString()} restored ({stats.restored.shipped} shipped, {stats.restored
+				.exempt}
+			exempt, {stats.restored.admin} by admin), {stats.purged} purged. Restore rate {stats.restoreRate ===
+			null
+				? 'unknown'
+				: `${Math.round(stats.restoreRate * 100)}%`}, assumed {Math.round(
+				stats.assumedRate * 100
+			)}%.
+		</p>
+	{/if}
+
 	{#if authGaps.length > 0}
 		<p class="text-sm text-muted-foreground">
 			The aged-out list may be missing containers: {authGaps.join(', ')}.
@@ -167,6 +207,17 @@
 	{/if}
 
 	<div class="flex flex-wrap items-center justify-end gap-2">
+		<Exemptions exemptions={lists.exemptions} onChanged={invalidateAll} />
+		{#if active.id === 'suspended' && lists.pendingEmails > 0}
+			<RetryEmails pending={lists.pendingEmails} onFinished={invalidateAll} />
+		{/if}
+		{#if active.id === 'toSuspend'}
+			<SuspendControls
+				due={dueCount}
+				blocked={backfillDone ? undefined : 'Waiting on the Unified backfill'}
+				onFinished={invalidateAll}
+			/>
+		{/if}
 		{#if 'email' in active && active.email}
 			{#key active.id}
 				<EmailControls
