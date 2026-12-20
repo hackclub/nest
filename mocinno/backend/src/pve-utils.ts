@@ -9,7 +9,8 @@ import {
 	type NodeStorageStatus,
 	type NodeTaskStatus,
 	type NodeLXCPending,
-	type NodeLXCStatusStop
+	type NodeLXCStatusStop,
+	type NodeLXCDelete
 } from './types/pve';
 import { isNull } from 'drizzle-orm';
 import { db as database, schema } from './db';
@@ -77,6 +78,21 @@ export async function getContainerConfig(ct: { node: string | null; vmid: number
 export async function isContainerSuspended(ct: { node: string | null; vmid: number | null }) {
 	const config = await getContainerConfig(ct);
 	return config?.description?.toLowerCase().includes('suspend') ?? false;
+}
+
+export const NEVER_SHIPPED_SUSPENSION = 'never shipped';
+
+export const NEVER_SHIPPED_MESSAGE =
+	"Your container has been suspended since you haven't shipped a project to Hack Club. Ship a project to any program to get it back; your email has more details, and you can contact nest@hackclub.com with any questions.";
+
+export async function suspendedMessage(
+	ct: { node: string | null; vmid: number | null },
+	fallback = 'Your container is suspended. Contact an admin.'
+) {
+	const config = await getContainerConfig(ct);
+	return config?.description?.trim() === `suspend: ${NEVER_SHIPPED_SUSPENSION}`
+		? NEVER_SHIPPED_MESSAGE
+		: fallback;
 }
 
 export async function setContainerDescription(
@@ -210,6 +226,43 @@ export async function suspendContainer(
 export async function unsuspendContainer(ct: { node: string | null; vmid: number | null }) {
 	await setContainerDescription(ct, '');
 	await enableStartOnBoot(ct);
+}
+
+export async function containerExists(ct: { node: string; vmid: number }) {
+	const resources = await pveFetch<{ data: ClusterResources }>(
+		'/cluster/resources?type=vm',
+		'GET',
+		null,
+		ct.node
+	);
+	return resources.data.some((resource) => resource.vmid === ct.vmid);
+}
+
+export async function destroyContainer(ct: { node: string; vmid: number }) {
+	const status = await getContainerStatus(ct);
+	if (status?.status === 'running') {
+		const stop = await pveFetch<{ data: NodeLXCStatusStop }>(
+			`/nodes/${ct.node}/lxc/${ct.vmid}/status/stop`,
+			'POST'
+		);
+		await waitForTask(ct.node, stop.data);
+	}
+
+	const backups = await pveFetch<{ data: Backup[] }>(
+		`/nodes/${ct.node}/storage/pbs/content?vmid=${ct.vmid}`
+	);
+	for (const backup of backups.data.filter((b) => b.content === 'backup')) {
+		await pveFetch(
+			`/nodes/${ct.node}/storage/pbs/content/${encodeURIComponent(backup.volid)}`,
+			'DELETE'
+		);
+	}
+
+	const destroy = await pveFetch<{ data: NodeLXCDelete }>(
+		`/nodes/${ct.node}/lxc/${ct.vmid}?purge=1&destroy-unreferenced-disks=1`,
+		'DELETE'
+	);
+	await waitForTask(ct.node, destroy.data, 120000);
 }
 
 export async function waitForTask(node: string | null, upid: string, timeoutMs = 30000) {

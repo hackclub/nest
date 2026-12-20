@@ -1,5 +1,10 @@
 import { router } from '@/modules/trpc';
-import { adminProcedure, reviewerProcedure, viewerProcedure } from '@/modules/trpc';
+import {
+	adminProcedure,
+	reviewerProcedure,
+	superadminProcedure,
+	viewerProcedure
+} from '@/modules/trpc';
 
 import { z } from 'zod';
 import { db, schema } from '@/db';
@@ -46,6 +51,7 @@ import ApprovedShardEmail from '@email/approved-shard';
 import RejectedEmail from '@email/rejected';
 import { applicationReviewSchema } from '@/application-review';
 import { scheduleSatelliteSync } from '@/satellite-sync';
+import { getUnfinishedPurges, purgeContainer } from '@/container-purge';
 const { randomBytes } = await import('node:crypto');
 
 let nodeStats:
@@ -254,8 +260,13 @@ const adminRouter = router({
 				(typeof containers)[number] & {
 					status: Awaited<ReturnType<typeof getContainerStatus>>;
 					suspended: boolean;
+					purgePending: boolean;
 				}
 			> = [];
+
+			const pendingPurges = new Set(
+				(await getUnfinishedPurges()).map((purge) => purge.containerId)
+			);
 
 			for (const container of containers) {
 				let status = null;
@@ -264,7 +275,12 @@ const adminRouter = router({
 					status = await getContainerStatus(container);
 					suspended = await isContainerSuspended(container);
 				}
-				usersWithStatus.push({ ...container, status, suspended });
+				usersWithStatus.push({
+					...container,
+					status,
+					suspended,
+					purgePending: pendingPurges.has(container.id)
+				});
 			}
 
 			const rowQuery = await db
@@ -681,6 +697,13 @@ const adminRouter = router({
 
 				return { success: true, message: `Container ${container.vmid} unsuspended` };
 			}
+		}),
+	purgeContainer: superadminProcedure
+		.input(z.object({ id: z.int(), confirm: z.string(), reason: z.string().trim().min(1) }))
+		.mutation(async ({ ctx, input }) => {
+			const result = await purgeContainer({ ...input, by: ctx.user.email });
+			setTimeout(requestNodeStats, 0);
+			return result;
 		}),
 	processApplication: reviewerProcedure
 		.input(applicationReviewSchema)

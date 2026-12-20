@@ -63,14 +63,14 @@
 		{
 			id: 'toSuspend',
 			title: 'Suspension',
-			detail: 'Warned non-shippers, suspended 30 days after the warning',
+			detail: 'Warned 30+ days ago, still no ships',
 			...asLifecycleTab(lists.toSuspend, suspensionColumns, suspensionCsv),
 			fileName: 'suspension'
 		},
 		{
 			id: 'suspended',
 			title: 'Suspended',
-			detail: 'Suspended for never shipping, restored when they ship or are exempted',
+			detail: 'Restored once they ship or are exempted',
 			...asLifecycleTab(lists.suspended, suspendedColumns, suspendedCsv),
 			fileName: 'suspended'
 		},
@@ -194,9 +194,7 @@
 		{#if active.id === 'toSuspend'}
 			<SuspendControls
 				due={dueCount}
-				blocked={backfillDone
-					? undefined
-					: 'Suspending is disabled until the Unified backfill finishes.'}
+				blocked={backfillDone ? undefined : 'Waiting on the Unified backfill'}
 				onFinished={invalidateAll}
 			/>
 		{/if}

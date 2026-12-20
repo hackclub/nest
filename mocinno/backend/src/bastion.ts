@@ -11,7 +11,7 @@ import {
 } from 'ssh2';
 import * as db from './db-helpers';
 import * as files from './files';
-import { isContainerSuspended, pveFetch, waitForTask } from './pve-utils';
+import { isContainerSuspended, pveFetch, suspendedMessage, waitForTask } from './pve-utils';
 import { recordSshFailure, recordSshLogin, type SshFailureReason } from './ssh-activity';
 import type { NodeLXCInterfaces, NodeLXCStatusCurrent, NodeLXCStatusStart } from './types/pve';
 
@@ -163,7 +163,10 @@ async function resolveContainer(
 		if (stream)
 			writeAndClose(
 				stream,
-				'Your container has been suspended. Please contact an admin for assistance.'
+				await suspendedMessage(
+					{ node: container.node ?? null, vmid: container.vmid ?? null },
+					'Your container has been suspended. Please contact an admin for assistance.'
+				)
 			);
 		client.end();
 		return null;

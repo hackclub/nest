@@ -63,10 +63,7 @@
 	<Dialog.Content class="sm:max-w-2xl">
 		<Dialog.Header>
 			<Dialog.Title>Suspension exemptions</Dialog.Title>
-			<Dialog.Description>
-				Paste anything containing emails, like a column from a sheet. Exempt containers are never
-				suspended, and already suspended ones are restored.
-			</Dialog.Description>
+			<Dialog.Description>Suspended containers will be restored.</Dialog.Description>
 		</Dialog.Header>
 
 		<Textarea bind:value={text} rows={6} placeholder="one@example.com&#10;two@example.com" />

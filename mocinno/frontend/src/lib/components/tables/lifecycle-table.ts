@@ -138,10 +138,6 @@ export const suspensionColumns = suspensionHelper.columns([
 		cell: (info) => day(info.getValue()),
 		header: 'Last SSH'
 	}),
-	suspensionHelper.accessor('warnedAt', {
-		cell: (info) => info.getValue()?.toDateString() ?? 'Unconfirmed',
-		header: 'Warned'
-	}),
 	suspensionHelper.accessor('suspendAfter', {
 		cell: (info) => info.getValue()?.toDateString() ?? '',
 		header: 'Suspend after'
@@ -153,8 +149,8 @@ export const suspensionColumns = suspensionHelper.columns([
 ]);
 
 const resolutionLabel = (row: SuspendedRow) => {
-	if (row.resolution === 'shipped') return 'Shipped, restores at next check';
-	if (row.resolution === 'exempt') return 'Exempt, restores at next check';
+	if (row.resolution === 'shipped') return 'Next check (shipped)';
+	if (row.resolution === 'exempt') return 'Next check (exempt)';
 	return '';
 };
 
@@ -166,7 +162,6 @@ export const suspendedColumns = suspendedHelper.columns([
 		cell: (info) => info.getValue().toDateString(),
 		header: 'Suspended'
 	}),
-	suspendedHelper.accessor('suspendedBy', { header: 'By' }),
 	suspendedHelper.accessor((row) => row.emailed ?? 'No', { id: 'emailed', header: 'Emailed' }),
 	suspendedHelper.accessor(resolutionLabel, { id: 'resolution', header: 'Restore' })
 ]);

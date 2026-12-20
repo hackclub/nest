@@ -125,3 +125,27 @@ export async function resetEmailPassword(accountId: string) {
 
 	return password;
 }
+
+export async function deleteEmailAccount(username: string) {
+	if (!STALWART_DOMAIN || !STALWART_API_KEY) return 0;
+
+	const [[, query]] = await jmap([
+		['x:Account/query', { filter: { name: username, domainId: await getDomainId() } }, 'c1']
+	]);
+	const { ids } = query as { ids: string[] };
+	if (!ids?.length) return 0;
+
+	const [[, get]] = await jmap([['x:Account/get', { ids, properties: ['name'] }, 'c1']]);
+	const matches = (get as { list: { id: string; name: string }[] }).list
+		.filter((account) => account.name === username)
+		.map((account) => account.id);
+	if (!matches.length) return 0;
+
+	const [[, set]] = await jmap([['x:Account/set', { destroy: matches }, 'c1']]);
+	const { notDestroyed } = set as { notDestroyed?: Record<string, unknown> };
+	if (notDestroyed && Object.keys(notDestroyed).length) {
+		throw new Error(`Stalwart did not delete the account: ${JSON.stringify(notDestroyed)}`);
+	}
+
+	return matches.length;
+}

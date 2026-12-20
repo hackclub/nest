@@ -8,10 +8,16 @@
 	import { getFlash } from 'sveltekit-flash-message';
 	import { page } from '$app/state';
 	import trpc from '#lib/trpc.js';
+	import PurgeContainerDialog from './purge-container-dialog.svelte';
 
 	const flash = getFlash(page);
 
-	let { suspended, id }: { suspended: boolean; id: number } = $props();
+	let {
+		suspended,
+		id,
+		username,
+		purgePending
+	}: { suspended: boolean; id: number; username: string; purgePending: boolean } = $props();
 
 	let suspendConfirm = $state(false);
 	let suspendWorking = $state(false);
@@ -83,3 +89,7 @@
 	{#if suspendWorking}<Spinner />{/if}
 	{suspended ? 'Unsuspend' : 'Suspend'}
 </Button>
+
+{#if page.data.superadmin && (suspended || purgePending)}
+	<PurgeContainerDialog {id} {username} pending={purgePending} />
+{/if}

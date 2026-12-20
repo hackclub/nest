@@ -9,7 +9,9 @@ export const load: LayoutServerLoad = async ({ parent, cookies }) => {
 			{
 				type: 'error',
 				message:
-					'Your container is suspended, you will be unable to perform any actions while the suspension is active.'
+					container.suspensionReason === 'never_shipped'
+						? "Your container is suspended since you haven't shipped a project to Hack Club. Check your email for details."
+						: 'Your container is suspended, you will be unable to perform any actions while the suspension is active.'
 			},
 			cookies
 		);

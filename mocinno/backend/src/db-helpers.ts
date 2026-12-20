@@ -33,6 +33,11 @@ const REVIEWER_EMAILS = (env.REVIEWER_EMAILS || '')
 	.map((e) => e.trim().toLowerCase())
 	.filter(Boolean);
 
+const SUPERADMIN_EMAILS = (env.SUPERADMIN_EMAILS || '')
+	.split(',')
+	.map((e) => e.trim().toLowerCase())
+	.filter(Boolean);
+
 const RESERVED_IPS = new Set([
 	'10.60.0.1',
 	'10.60.0.2',
@@ -89,8 +94,12 @@ export async function allocateIP(cidr: string, gateway: string) {
 	throw new Error('No available IPs in CIDR range');
 }
 
+export function isSuperadmin(email: string) {
+	return SUPERADMIN_EMAILS.includes(email?.toLowerCase());
+}
+
 export function isAdmin(email: string) {
-	return ADMIN_EMAILS.includes(email?.toLowerCase());
+	return isSuperadmin(email) || ADMIN_EMAILS.includes(email?.toLowerCase());
 }
 
 export function isViewer(email: string) {

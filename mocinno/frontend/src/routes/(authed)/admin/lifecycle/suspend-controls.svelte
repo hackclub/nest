@@ -122,9 +122,7 @@
 	<Dialog.Content class="sm:max-w-106.25">
 		<Dialog.Header class="mb-4">
 			<Dialog.Title>Suspend non-shippers</Dialog.Title>
-			<Dialog.Description>
-				Syncs ships from Unified first, then suspends whoever is still due and not exempt.
-			</Dialog.Description>
+			<Dialog.Description>Syncs from Unified, then suspends non-shippers.</Dialog.Description>
 		</Dialog.Header>
 
 		{#if job}

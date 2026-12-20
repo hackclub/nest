@@ -85,6 +85,21 @@ export const reviewerProcedure = authedProcedure.use(async (opts) => {
 	});
 });
 
+export const superadminProcedure = authedProcedure.use(async (opts) => {
+	const { ctx } = opts;
+
+	if (!dbHelpers.isSuperadmin(ctx.user.email)) {
+		throw new TRPCError({
+			code: 'FORBIDDEN',
+			message: 'You must be a superadmin to access this resource.'
+		});
+	}
+
+	return opts.next({
+		ctx
+	});
+});
+
 export const adminProcedure = authedProcedure.use(async (opts) => {
 	const { ctx } = opts;
 

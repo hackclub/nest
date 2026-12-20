@@ -16,14 +16,13 @@ import transporter from '@/mail';
 import {
 	getContainerConfig,
 	isContainerSuspended,
+	NEVER_SHIPPED_SUSPENSION,
 	suspendContainer,
 	unsuspendContainer
 } from '@/pve-utils';
 import SuspendedEmail, { subject as suspendedSubject } from '@email/suspended';
 
 const SUSPEND_DELAY_MS = 1000;
-const DESCRIPTION_REASON = 'never shipped';
-const DESCRIPTION = `suspend: ${DESCRIPTION_REASON}`;
 
 const suspensions = schema.lifecycleSuspensionsTable;
 const emails = schema.lifecycleEmailsTable;
@@ -49,7 +48,7 @@ export const getSuspensionJob = () => job;
 
 let queue: Promise<unknown> = Promise.resolve();
 
-function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+export function exclusive<T>(fn: () => Promise<T>): Promise<T> {
 	const run = queue.then(fn, fn);
 	queue = run.catch(() => {});
 	return run;
@@ -57,19 +56,17 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-function assertEmailReady() {
-	if (!suspendedSubject) throw new Error('The suspension email has no copy yet');
-}
-
 export async function sendSuspensionTestEmail(to: string) {
-	assertEmailReady();
-
-	const html = await render(<SuspendedEmail email={to} />);
+	const html = await render(<SuspendedEmail email={to} username="orpheus" ctid={100} />);
 	await transporter.sendMail({ from: SMTP_FROM, to, subject: `[TEST] ${suspendedSubject}`, html });
 }
 
 async function sendSuspensionEmail(row: SuspensionRow & { email: string }, sentBy: string) {
 	const email = normalizeEmail(row.email);
+	const [{ vmid } = { vmid: 0 }] = await db
+		.select({ vmid: suspensions.vmid })
+		.from(suspensions)
+		.where(eq(suspensions.container_id, row.containerId));
 	const where = and(eq(emails.email, email), eq(emails.kind, 'suspended'));
 	const values = {
 		container_id: row.containerId,
@@ -88,7 +85,7 @@ async function sendSuspensionEmail(row: SuspensionRow & { email: string }, sentB
 
 	let delivered = false;
 	try {
-		const html = await render(<SuspendedEmail email={email} />);
+		const html = await render(<SuspendedEmail email={email} username={row.username} ctid={vmid} />);
 		await transporter.sendMail({ from: SMTP_FROM, to: email, subject: suspendedSubject, html });
 		delivered = true;
 
@@ -142,7 +139,7 @@ async function suspendOne(
 	if (claimed.length === 0) return 'already recorded as suspended';
 
 	try {
-		await suspendContainer(container, DESCRIPTION_REASON);
+		await suspendContainer(container, NEVER_SHIPPED_SUSPENSION);
 	} catch (err) {
 		if (!(await isContainerSuspended(container))) {
 			await db
@@ -209,16 +206,10 @@ async function runSuspensions(current: SuspensionJob) {
 export async function startLifecycleSuspensions(startedBy: string) {
 	if (job?.running) return { success: false, message: 'Suspensions are already running' };
 
-	try {
-		assertEmailReady();
-	} catch (err) {
-		return { success: false, message: errorMessage(err) };
-	}
-
 	if (!(await getBackfillStatus())?.startsWith('finished')) {
 		return {
 			success: false,
-			message: 'The Unified backfill has not finished, so the never shipped list is wrong'
+			message: 'Unified backfill not finished'
 		};
 	}
 
@@ -250,7 +241,7 @@ export async function startLifecycleSuspensions(startedBy: string) {
 			current.finishedAt = new Date();
 		});
 
-	return { success: true, message: 'Syncing ships from Unified, then suspending' };
+	return { success: true, message: 'Suspensions started' };
 }
 
 async function restore(containerId: number, restoredBy: string, reason: string) {
@@ -259,7 +250,8 @@ async function restore(containerId: number, restoredBy: string, reason: string) 
 	if (container) {
 		const config = await getContainerConfig(container);
 		if (!config) throw new Error('Could not read the container config');
-		if (config.description?.trim() === DESCRIPTION) await unsuspendContainer(container);
+		if (config.description?.trim() === `suspend: ${NEVER_SHIPPED_SUSPENSION}`)
+			await unsuspendContainer(container);
 	}
 
 	await db

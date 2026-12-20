@@ -20,6 +20,7 @@ import {
 	getContainerIP,
 	getContainerStatus,
 	isContainerSuspended,
+	suspendedMessage,
 	pveFetch,
 	waitForTask
 } from '@/pve-utils';
@@ -207,7 +208,7 @@ const handler = createMcpHandler(() => {
 					content: [
 						{
 							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
+							text: await suspendedMessage(container)
 						}
 					]
 				};
@@ -262,7 +263,7 @@ const handler = createMcpHandler(() => {
 					content: [
 						{
 							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
+							text: await suspendedMessage(container)
 						}
 					]
 				};
@@ -317,7 +318,7 @@ const handler = createMcpHandler(() => {
 					content: [
 						{
 							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
+							text: await suspendedMessage(container)
 						}
 					]
 				};
@@ -376,7 +377,7 @@ const handler = createMcpHandler(() => {
 					content: [
 						{
 							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
+							text: await suspendedMessage(container)
 						}
 					]
 				};
@@ -483,7 +484,7 @@ const handler = createMcpHandler(() => {
 					content: [
 						{
 							type: 'text',
-							text: 'Your container is suspended. Contact an admin.'
+							text: await suspendedMessage(container)
 						}
 					]
 				};

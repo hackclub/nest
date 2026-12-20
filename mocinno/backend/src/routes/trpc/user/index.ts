@@ -10,6 +10,7 @@ import {
 	getContainerStatus,
 	getContainerBackups,
 	isContainerSuspended,
+	suspendedMessage,
 	pveFetch,
 	waitForTask,
 	getBackupAttrs,
@@ -145,7 +146,7 @@ const userRouter = router({
 		if (await isContainerSuspended(container)) {
 			return {
 				success: false,
-				message: 'Your container is suspended. Contact an admin.'
+				message: await suspendedMessage(container)
 			};
 		}
 
@@ -177,7 +178,7 @@ const userRouter = router({
 		if (await isContainerSuspended(container)) {
 			return {
 				success: false,
-				message: 'Your container is suspended. Contact an admin.'
+				message: await suspendedMessage(container)
 			};
 		}
 
@@ -209,7 +210,7 @@ const userRouter = router({
 		if (await isContainerSuspended(container)) {
 			return {
 				success: false,
-				message: 'Your container is suspended. Contact an admin.'
+				message: await suspendedMessage(container)
 			};
 		}
 
@@ -241,7 +242,7 @@ const userRouter = router({
 		if (await isContainerSuspended(container)) {
 			return {
 				success: false,
-				message: 'Your container is suspended. Contact an admin.'
+				message: await suspendedMessage(container)
 			};
 		}
 
@@ -333,7 +334,7 @@ const userRouter = router({
 			if (await isContainerSuspended(container)) {
 				return {
 					success: false,
-					message: 'Your container is suspended. Contact an admin.'
+					message: await suspendedMessage(container)
 				};
 			}
 
@@ -401,7 +402,7 @@ const userRouter = router({
 			if (await isContainerSuspended(container)) {
 				return {
 					success: false,
-					message: 'Your container is suspended. Contact an admin.'
+					message: await suspendedMessage(container)
 				};
 			}
 
@@ -450,7 +451,7 @@ const userRouter = router({
 		if (await isContainerSuspended(container)) {
 			return {
 				success: false,
-				message: 'Your container is suspended. Contact an admin.'
+				message: await suspendedMessage(container)
 			};
 		}
 
@@ -489,7 +490,7 @@ const userRouter = router({
 			if (await isContainerSuspended(container)) {
 				return {
 					success: false,
-					message: 'Your container is suspended. Contact an admin.'
+					message: await suspendedMessage(container)
 				};
 			}
 
@@ -529,7 +530,7 @@ const userRouter = router({
 			if (await isContainerSuspended(container)) {
 				return {
 					success: false,
-					message: 'Your container is suspended. Contact an admin.'
+					message: await suspendedMessage(container)
 				};
 			}
 
@@ -563,7 +564,7 @@ const userRouter = router({
 			if (await isContainerSuspended(container)) {
 				return {
 					success: false,
-					message: 'Your container is suspended. Contact an admin.'
+					message: await suspendedMessage(container)
 				};
 			}
 
@@ -659,7 +660,7 @@ const userRouter = router({
 			if (await isContainerSuspended(container)) {
 				return {
 					success: false,
-					message: 'Your container is suspended. Contact an admin.'
+					message: await suspendedMessage(container)
 				};
 			}
 
@@ -728,7 +729,7 @@ const userRouter = router({
 			if (await isContainerSuspended(container)) {
 				return {
 					success: false,
-					message: 'Your container is suspended. Contact an admin.'
+					message: await suspendedMessage(container)
 				};
 			}
 
@@ -820,7 +821,7 @@ const userRouter = router({
 		if (await isContainerSuspended(container)) {
 			return {
 				success: false,
-				message: 'Your container is suspended. Contact an admin.'
+				message: await suspendedMessage(container)
 			};
 		}
 
@@ -846,7 +847,7 @@ const userRouter = router({
 
 		if (!container) return { success: false, message: 'No container found' };
 		if (await isContainerSuspended(container)) {
-			return { success: false, message: 'Your container is suspended. Contact an admin.' };
+			return { success: false, message: await suspendedMessage(container) };
 		}
 
 		const account = await getEmailAccount(container.username);

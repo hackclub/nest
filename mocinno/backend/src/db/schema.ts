@@ -254,6 +254,19 @@ export const lifecycleSuspensionsTable = pgTable('lifecycle_suspensions', {
 	restore_reason: text('restore_reason')
 });
 
+export const containerPurgesTable = pgTable('container_purges', {
+	id: serial('id').primaryKey(),
+	container_id: integer('container_id').notNull(),
+	vmid: integer('vmid').notNull(),
+	node: text('node').notNull(),
+	username: text('username').notNull(),
+	reason: text('reason').notNull(),
+	purged_by: text('purged_by').notNull(),
+	started_at: timestamp('started_at').defaultNow().notNull(),
+	finished_at: timestamp('finished_at'),
+	error: text('error')
+});
+
 export const containerSelectSchema = createSelectSchema(containersTable);
 
 export type Container = z.infer<typeof containerSelectSchema>;
