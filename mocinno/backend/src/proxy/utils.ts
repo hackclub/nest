@@ -1,6 +1,7 @@
 import * as env from '@/env';
 import * as db from '@/db-helpers';
 import { SHARDS } from '@/utils';
+import { forwardedScheme, type ProxyScheme } from './forwarded-scheme';
 
 const shardZones = new Set(SHARDS.map((s) => `${s}.hackclub.app`));
 const lastCookieWarning = new Map<string, number>();
@@ -40,7 +41,20 @@ export async function buildServerNames() {
 	return serverNames;
 }
 
-export async function proxyRequest(req: Request, target: string) {
+export function requestScheme(
+	req: Request,
+	server: Bun.Server<WSData>,
+	listenerScheme: ProxyScheme
+) {
+	return forwardedScheme(
+		listenerScheme,
+		req.headers.get('x-forwarded-proto'),
+		server.requestIP(req)?.address,
+		env.TRUSTED_PROXY_IPS
+	);
+}
+
+export async function proxyRequest(req: Request, target: string, scheme: ProxyScheme) {
 	const url = new URL(req.url);
 	const targetUrl = new URL(req.url);
 	targetUrl.protocol = 'http:';
@@ -60,7 +74,7 @@ export async function proxyRequest(req: Request, target: string) {
 
 	const xff = req.headers.get('x-forwarded-for');
 	reqHeaders.set('x-forwarded-for', xff || '');
-	reqHeaders.set('x-forwarded-proto', url.protocol.replace(':', ''));
+	reqHeaders.set('x-forwarded-proto', scheme);
 	reqHeaders.set('x-forwarded-host', url.hostname);
 
 	try {
@@ -162,7 +176,8 @@ export function isWebSocketUpgrade(req: Request) {
 export function proxyWebSocket(
 	req: Request,
 	target: string,
-	server: Bun.Server<WSData>
+	server: Bun.Server<WSData>,
+	scheme: ProxyScheme
 ): Response | undefined {
 	const url = new URL(req.url);
 	const wsTargetUrl = `ws://${target}${url.pathname}${url.search}`;
@@ -182,7 +197,7 @@ export function proxyWebSocket(
 		if (!skip.has(k.toLowerCase())) headers[k] = v;
 	}
 	headers['x-forwarded-for'] = req.headers.get('x-forwarded-for') ?? '';
-	headers['x-forwarded-proto'] = url.protocol.replace(':', '');
+	headers['x-forwarded-proto'] = scheme;
 	headers['x-forwarded-host'] = url.hostname;
 
 	const protoHeader = req.headers.get('sec-websocket-protocol');
@@ -236,10 +251,11 @@ export async function reloadProxy() {
 				target = domainRow.proxy.toString();
 			}
 
+			const scheme = requestScheme(req, server, 'https');
 			if (isWebSocketUpgrade(req)) {
-				return proxyWebSocket(req, target, server);
+				return proxyWebSocket(req, target, server, scheme);
 			}
-			return proxyRequest(req, target);
+			return proxyRequest(req, target, scheme);
 		} catch (err) {
 			if (err instanceof Error) {
 				console.error('Proxy error:', err.message);

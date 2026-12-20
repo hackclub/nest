@@ -41,6 +41,7 @@ services:
       - PVE_TOKEN=${PVE_TOKEN:?Please set the PVE_TOKEN environment variable}
       - NDP_API_KEY=${NDP_API_KEY:?Please set the NDP_API_KEY environment variable}
       - DISABLE_SSL=${DISABLE_SSL:-false}
+      - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS:-}
       - APP_SECURE=${APP_SECURE:-false}
       - APP_DOMAIN=${APP_DOMAIN:-}
       - SMTP_HOST=${SMTP_HOST:-localhost}

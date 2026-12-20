@@ -23,3 +23,11 @@ I came across a [mock api on github](https://github.com/jrjsmrtn/mock-pve-api/) 
 | Underlying Structure | What Nest ran on                                                                                   | Individual LXC containers per user     | Individual accounts on a Debian VM       |
 | How you login        | How you logged into Nest                                                                           | You → Nest sshd → root on your account | You → your user account on the shared VM |
 | Backups              | How Nest stored your data                                                                          | Rolling backups of each container      | Whole disk backups                       |
+
+## TLS termination in front of Mocinno
+
+If an ingress terminates TLS before forwarding to Mocinno, set `TRUSTED_PROXY_IPS` to a
+comma-separated list of IP addresses used exclusively by its immediate proxy peers.
+Configure those peers to overwrite
+`X-Forwarded-Proto` with the original connection's scheme. With an empty list, Mocinno
+uses the scheme of its own listener.
