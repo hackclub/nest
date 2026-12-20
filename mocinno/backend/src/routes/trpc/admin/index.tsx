@@ -37,6 +37,7 @@ import {
 } from '@/lifecycle-mail';
 import {
 	addExemptions,
+	cancelLifecycleSuspensions,
 	getSuspensionJob,
 	hasUnfinishedPurge,
 	markRestoredByAdmin,
@@ -487,6 +488,7 @@ const adminRouter = router({
 				};
 			}
 		}),
+	cancelLifecycleSuspensions: adminProcedure.mutation(() => cancelLifecycleSuspensions()),
 	retrySuspensionEmails: adminProcedure.mutation(({ ctx }) =>
 		retrySuspensionEmails(ctx.user.email)
 	),

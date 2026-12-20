@@ -26,6 +26,7 @@
 	let open = $state(false);
 	let starting = $state(false);
 	let testing = $state(false);
+	let stopping = $state(false);
 	let job = $state<RouterOutput['admin']['getLifecycleSuspensionStatus']>(null);
 
 	const done = $derived(job ? job.suspended + job.skipped.length + job.failed.length : 0);
@@ -79,6 +80,19 @@
 			$flash = { message: `Failed to send test email: ${errorMessage(err)}`, type: 'error' };
 		} finally {
 			testing = false;
+		}
+	};
+
+	const stop = async () => {
+		stopping = true;
+		try {
+			const result = await trpc.admin.cancelLifecycleSuspensions.mutate();
+			$flash = { message: result.message, type: result.success ? 'success' : 'error' };
+			await poll();
+		} catch (err) {
+			$flash = { message: errorMessage(err), type: 'error' };
+		} finally {
+			stopping = false;
 		}
 	};
 
@@ -139,7 +153,8 @@
 				</div>
 				{#if !job.running}
 					<p class="text-sm text-muted-foreground">
-						Finished: {job.suspended} suspended, {job.failed.length} failed, {job.skipped.length} skipped
+						{job.cancelRequested ? 'Stopped' : 'Finished'}: {job.suspended} suspended, {job.failed
+							.length} failed, {job.skipped.length} skipped
 					</p>
 				{/if}
 				{#if job.error}
@@ -169,6 +184,13 @@
 				<Button variant="destructive" disabled={starting || due === 0 || !!blocked} onclick={start}>
 					{#if starting}<Spinner />{/if}
 					Suspend
+				</Button>
+			</Dialog.Footer>
+		{:else}
+			<Dialog.Footer>
+				<Button variant="destructive" disabled={stopping || job.cancelRequested} onclick={stop}>
+					{#if stopping || job.cancelRequested}<Spinner />{/if}
+					{job.cancelRequested ? 'Stopping' : 'Stop'}
 				</Button>
 			</Dialog.Footer>
 		{/if}

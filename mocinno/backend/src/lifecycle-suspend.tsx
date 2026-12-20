@@ -36,6 +36,7 @@ type SuspensionJob = {
 	skipped: { username: string; reason: string }[];
 	failed: { username: string; error: string }[];
 	emailFailed: { email: string; error: string }[];
+	cancelRequested: boolean;
 	current: string | null;
 	error: string | null;
 	startedBy: string;
@@ -168,7 +169,7 @@ export async function hasUnfinishedPurge(containerId: number) {
 async function suspendOne(
 	row: SuspensionRow & { email: string },
 	suspendedBy: string
-): Promise<string | null> {
+): Promise<{ skipped: string } | { vmid: number }> {
 	const container = await findContainerById(row.containerId);
 	if (!container?.vmid || !container.node) throw new Error('Container has no vmid or node');
 
@@ -176,12 +177,12 @@ async function suspendOne(
 		.select({ email: schema.lifecycleExemptionsTable.email })
 		.from(schema.lifecycleExemptionsTable)
 		.where(eq(schema.lifecycleExemptionsTable.email, normalizeEmail(row.email)));
-	if (exempt) return 'exempt';
+	if (exempt) return { skipped: 'exempt' };
 
 	const config = await fetchContainerConfig({ node: container.node, vmid: container.vmid });
 	const description = config.description?.trim() ?? '';
 	if (description.toLowerCase().includes('suspend') && description !== NEVER_SHIPPED_DESCRIPTION) {
-		return 'already suspended';
+		return { skipped: 'already suspended' };
 	}
 
 	const values = {
@@ -208,7 +209,7 @@ async function suspendOne(
 		})
 		.returning({ id: suspensions.container_id });
 
-	if (claimed.length === 0) return 'already recorded as suspended';
+	if (claimed.length === 0) return { skipped: 'already recorded as suspended' };
 
 	await suspendContainer(container, NEVER_SHIPPED_SUSPENSION);
 
@@ -217,7 +218,7 @@ async function suspendOne(
 		.set({ confirmed_at: new Date() })
 		.where(eq(suspensions.container_id, container.id));
 
-	return null;
+	return { vmid: container.vmid };
 }
 
 async function runSuspensions(current: SuspensionJob) {
@@ -234,9 +235,12 @@ async function runSuspensions(current: SuspensionJob) {
 	current.total = due.length;
 
 	const unreachable = new Set<string>();
+	const emailed = new Set<string>();
 
 	for (const row of due) {
+		if (current.cancelRequested) break;
 		current.current = row.username;
+		let vmid: number;
 
 		if (row.node && unreachable.has(row.node)) {
 			current.skipped.push({ username: row.username, reason: `${row.node} unreachable` });
@@ -244,24 +248,46 @@ async function runSuspensions(current: SuspensionJob) {
 		}
 
 		try {
-			const skipped = await withContainerLock(row.containerId, () =>
+			const result = await withContainerLock(row.containerId, () =>
 				suspendOne(row, current.startedBy)
 			);
-			if (skipped) current.skipped.push({ username: row.username, reason: skipped });
-			else current.suspended++;
+			if ('skipped' in result) {
+				current.skipped.push({ username: row.username, reason: result.skipped });
+				continue;
+			}
+			vmid = result.vmid;
+			current.suspended++;
 		} catch (err) {
 			const error = errorMessage(err);
 			console.error(`Lifecycle suspension failed for ${row.username}:`, error);
 			current.failed.push({ username: row.username, error });
 			if (err instanceof PveUnreachableError && row.node) unreachable.add(row.node);
+			continue;
+		} finally {
+			if (!current.cancelRequested) await Bun.sleep(SUSPEND_DELAY_MS);
 		}
 
-		await Bun.sleep(SUSPEND_DELAY_MS);
+		const email = normalizeEmail(row.email);
+		if (emailed.has(email)) continue;
+		emailed.add(email);
+
+		try {
+			await sendSuspensionEmail(
+				{ containerId: row.containerId, vmid, email, username: row.username },
+				current.startedBy
+			);
+		} catch (err) {
+			current.emailFailed.push({ email, error: errorMessage(err) });
+		}
 	}
 
 	current.current = null;
-	const { failed } = await sendPendingSuspensionEmails(current.startedBy);
-	current.emailFailed.push(...failed);
+}
+
+export function cancelLifecycleSuspensions() {
+	if (!job?.running) return { success: false, message: 'No suspensions are running' };
+	job.cancelRequested = true;
+	return { success: true, message: 'Stopping after the current container' };
 }
 
 export async function startLifecycleSuspensions(startedBy: string) {
@@ -282,6 +308,7 @@ export async function startLifecycleSuspensions(startedBy: string) {
 		skipped: [],
 		failed: [],
 		emailFailed: [],
+		cancelRequested: false,
 		current: null,
 		error: null,
 		startedBy,
