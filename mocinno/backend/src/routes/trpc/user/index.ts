@@ -10,7 +10,7 @@ import {
 	getContainerStatus,
 	getContainerBackups,
 	isContainerSuspended,
-	suspendedMessage,
+	getSuspensionMessage,
 	pveFetch,
 	waitForTask,
 	getBackupAttrs,
@@ -143,10 +143,11 @@ const userRouter = router({
 			};
 		}
 
-		if (await isContainerSuspended(container)) {
+		const suspension = await getSuspensionMessage(container);
+		if (suspension) {
 			return {
 				success: false,
-				message: await suspendedMessage(container)
+				message: suspension
 			};
 		}
 
@@ -175,10 +176,11 @@ const userRouter = router({
 			};
 		}
 
-		if (await isContainerSuspended(container)) {
+		const suspension = await getSuspensionMessage(container);
+		if (suspension) {
 			return {
 				success: false,
-				message: await suspendedMessage(container)
+				message: suspension
 			};
 		}
 
@@ -207,10 +209,11 @@ const userRouter = router({
 			};
 		}
 
-		if (await isContainerSuspended(container)) {
+		const suspension = await getSuspensionMessage(container);
+		if (suspension) {
 			return {
 				success: false,
-				message: await suspendedMessage(container)
+				message: suspension
 			};
 		}
 
@@ -239,10 +242,11 @@ const userRouter = router({
 			};
 		}
 
-		if (await isContainerSuspended(container)) {
+		const suspension = await getSuspensionMessage(container);
+		if (suspension) {
 			return {
 				success: false,
-				message: await suspendedMessage(container)
+				message: suspension
 			};
 		}
 
@@ -331,10 +335,11 @@ const userRouter = router({
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					success: false,
-					message: await suspendedMessage(container)
+					message: suspension
 				};
 			}
 
@@ -399,10 +404,11 @@ const userRouter = router({
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					success: false,
-					message: await suspendedMessage(container)
+					message: suspension
 				};
 			}
 
@@ -448,10 +454,11 @@ const userRouter = router({
 			};
 		}
 
-		if (await isContainerSuspended(container)) {
+		const suspension = await getSuspensionMessage(container);
+		if (suspension) {
 			return {
 				success: false,
-				message: await suspendedMessage(container)
+				message: suspension
 			};
 		}
 
@@ -487,10 +494,11 @@ const userRouter = router({
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					success: false,
-					message: await suspendedMessage(container)
+					message: suspension
 				};
 			}
 
@@ -527,10 +535,11 @@ const userRouter = router({
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					success: false,
-					message: await suspendedMessage(container)
+					message: suspension
 				};
 			}
 
@@ -561,10 +570,11 @@ const userRouter = router({
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					success: false,
-					message: await suspendedMessage(container)
+					message: suspension
 				};
 			}
 
@@ -657,10 +667,11 @@ const userRouter = router({
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					success: false,
-					message: await suspendedMessage(container)
+					message: suspension
 				};
 			}
 
@@ -726,10 +737,11 @@ const userRouter = router({
 				};
 			}
 
-			if (await isContainerSuspended(container)) {
+			const suspension = await getSuspensionMessage(container);
+			if (suspension) {
 				return {
 					success: false,
-					message: await suspendedMessage(container)
+					message: suspension
 				};
 			}
 
@@ -818,10 +830,11 @@ const userRouter = router({
 			};
 		}
 
-		if (await isContainerSuspended(container)) {
+		const suspension = await getSuspensionMessage(container);
+		if (suspension) {
 			return {
 				success: false,
-				message: await suspendedMessage(container)
+				message: suspension
 			};
 		}
 
@@ -846,8 +859,9 @@ const userRouter = router({
 		});
 
 		if (!container) return { success: false, message: 'No container found' };
-		if (await isContainerSuspended(container)) {
-			return { success: false, message: await suspendedMessage(container) };
+		const suspension = await getSuspensionMessage(container);
+		if (suspension) {
+			return { success: false, message: suspension };
 		}
 
 		const account = await getEmailAccount(container.username);

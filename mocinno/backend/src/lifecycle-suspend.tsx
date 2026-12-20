@@ -14,8 +14,9 @@ import {
 } from '@/lifecycle-lists';
 import transporter from '@/mail';
 import {
-	getContainerConfig,
+	fetchContainerConfig,
 	NEVER_SHIPPED_SUSPENSION,
+	PveUnreachableError,
 	suspendContainer,
 	unsuspendContainer
 } from '@/pve-utils';
@@ -159,8 +160,7 @@ async function suspendOne(
 	const container = await findContainerById(row.containerId);
 	if (!container?.vmid || !container.node) throw new Error('Container has no vmid or node');
 
-	const config = await getContainerConfig(container);
-	if (!config) throw new Error('Could not read the container config');
+	const config = await fetchContainerConfig({ node: container.node, vmid: container.vmid });
 	const description = config.description?.trim() ?? '';
 	if (description.toLowerCase().includes('suspend') && description !== NEVER_SHIPPED_DESCRIPTION) {
 		return 'already suspended';
@@ -207,8 +207,15 @@ async function runSuspensions(current: SuspensionJob) {
 	);
 	current.total = due.length;
 
+	const unreachable = new Set<string>();
+
 	for (const row of due) {
 		current.current = row.username;
+
+		if (row.node && unreachable.has(row.node)) {
+			current.skipped.push({ username: row.username, reason: `${row.node} unreachable` });
+			continue;
+		}
 
 		try {
 			const skipped = await withContainerLock(row.containerId, () =>
@@ -220,6 +227,7 @@ async function runSuspensions(current: SuspensionJob) {
 			const error = errorMessage(err);
 			console.error(`Lifecycle suspension failed for ${row.username}:`, error);
 			current.failed.push({ username: row.username, error });
+			if (err instanceof PveUnreachableError && row.node) unreachable.add(row.node);
 		}
 
 		await Bun.sleep(SUSPEND_DELAY_MS);
@@ -274,8 +282,8 @@ async function restore(containerId: number, restoredBy: string, reason: string) 
 	const container = await findContainerById(containerId);
 
 	if (container) {
-		const config = await getContainerConfig(container);
-		if (!config) throw new Error('Could not read the container config');
+		if (!container.vmid || !container.node) throw new Error('Container has no vmid or node');
+		const config = await fetchContainerConfig({ node: container.node, vmid: container.vmid });
 		if (config.description?.trim() === NEVER_SHIPPED_DESCRIPTION)
 			await unsuspendContainer(container);
 	}
@@ -290,8 +298,11 @@ export function restoreResolvedSuspensions(restoredBy: string) {
 	return exclusive(async () => {
 		const { resolved } = await getSuspensionState();
 		let restored = 0;
+		const unreachable = new Set<string>();
 
 		for (const row of resolved) {
+			if (unreachable.has(row.node)) continue;
+
 			try {
 				await withContainerLock(row.containerId, () =>
 					restore(row.containerId, restoredBy, row.resolution)
@@ -299,7 +310,10 @@ export function restoreResolvedSuspensions(restoredBy: string) {
 				restored++;
 			} catch (err) {
 				console.error(`Failed to restore container ${row.containerId}:`, errorMessage(err));
+				if (err instanceof PveUnreachableError) unreachable.add(row.node);
 			}
+
+			await Bun.sleep(SUSPEND_DELAY_MS);
 		}
 
 		if (resolved.length > 0) {
@@ -345,15 +359,8 @@ export async function removeExemptions(list: string[]) {
 	return removed.length;
 }
 
-Bun.cron('0 5 * * *', async () => {
-	await restoreResolvedSuspensions('system').catch((err) =>
+Bun.cron('0 5 * * *', () =>
+	restoreResolvedSuspensions('system').catch((err) =>
 		console.error('Lifecycle restore failed:', errorMessage(err))
-	);
-
-	const failed = await exclusive(() => sendPendingSuspensionEmails('system')).catch((err) => [
-		{ email: 'all', error: errorMessage(err) }
-	]);
-	for (const failure of failed) {
-		console.error(`Suspension email to ${failure.email} failed:`, failure.error);
-	}
-});
+	)
+);

@@ -11,7 +11,7 @@ import {
 } from 'ssh2';
 import * as db from './db-helpers';
 import * as files from './files';
-import { isContainerSuspended, pveFetch, suspendedMessage, waitForTask } from './pve-utils';
+import { getSuspensionMessage, pveFetch, waitForTask } from './pve-utils';
 import { recordSshFailure, recordSshLogin, type SshFailureReason } from './ssh-activity';
 import type { NodeLXCInterfaces, NodeLXCStatusCurrent, NodeLXCStatusStart } from './types/pve';
 
@@ -55,14 +55,18 @@ async function findContainerByUsername(username: string) {
 		}
 	}
 
-	const suspended = await isContainerSuspended(user);
+	const suspensionMessage = await getSuspensionMessage(
+		user,
+		'Your container has been suspended. Please contact an admin for assistance.'
+	);
 	return {
 		id: user.id,
 		vmid: user.vmid,
 		ip,
 		status,
 		sshKeys: user.ssh_keys,
-		suspended,
+		suspended: !!suspensionMessage,
+		suspensionMessage,
 		node: user.node,
 		port: 22,
 		upstreamUser: 'root'
@@ -163,10 +167,8 @@ async function resolveContainer(
 		if (stream)
 			writeAndClose(
 				stream,
-				await suspendedMessage(
-					{ node: container.node ?? null, vmid: container.vmid ?? null },
+				container.suspensionMessage ??
 					'Your container has been suspended. Please contact an admin for assistance.'
-				)
 			);
 		client.end();
 		return null;

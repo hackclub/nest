@@ -54,13 +54,32 @@ export async function pveFetch<T>(
 		options.body = params;
 	}
 
-	const res = await fetch(url, options);
+	let res: Response;
+	try {
+		res = await fetch(url, options);
+	} catch (err) {
+		throw new PveUnreachableError(node ?? endpoint.url ?? 'Proxmox', err);
+	}
 	if (!res.ok) {
 		const err = await res.text();
 		throw new Error(`PVE API Error: ${res.status} - ${err}`);
 	}
 
 	return res.json() as Promise<T>;
+}
+
+export class PveUnreachableError extends Error {
+	constructor(
+		readonly target: string,
+		cause: unknown
+	) {
+		super(`Could not reach ${target}: ${cause instanceof Error ? cause.message : String(cause)}`);
+	}
+}
+
+export async function fetchContainerConfig(ct: { node: string; vmid: number }) {
+	const config = await pveFetch<{ data: NodeLXCConfig }>(`/nodes/${ct.node}/lxc/${ct.vmid}/config`);
+	return config.data;
 }
 
 export async function getContainerConfig(ct: { node: string | null; vmid: number | null }) {
@@ -85,14 +104,13 @@ export const NEVER_SHIPPED_SUSPENSION = 'never shipped';
 export const NEVER_SHIPPED_MESSAGE =
 	"Your container has been suspended since you haven't shipped a project to Hack Club. Ship a project to any program to get it back; your email has more details, and you can contact nest@hackclub.com with any questions.";
 
-export async function suspendedMessage(
+export async function getSuspensionMessage(
 	ct: { node: string | null; vmid: number | null },
 	fallback = 'Your container is suspended. Contact an admin.'
 ) {
-	const config = await getContainerConfig(ct);
-	return config?.description?.trim() === `suspend: ${NEVER_SHIPPED_SUSPENSION}`
-		? NEVER_SHIPPED_MESSAGE
-		: fallback;
+	const description = (await getContainerConfig(ct))?.description?.trim();
+	if (!description?.toLowerCase().includes('suspend')) return null;
+	return description === `suspend: ${NEVER_SHIPPED_SUSPENSION}` ? NEVER_SHIPPED_MESSAGE : fallback;
 }
 
 export async function setContainerDescription(
@@ -102,20 +120,6 @@ export async function setContainerDescription(
 	if (!ct.node || !ct.vmid) return;
 	await pveFetch(`/nodes/${ct.node}/lxc/${ct.vmid}/config`, 'PUT', {
 		description
-	});
-}
-
-export async function enableStartOnBoot(ct: { node: string | null; vmid: number | null }) {
-	if (!ct.node || !ct.vmid) return;
-	await pveFetch(`/nodes/${ct.node}/lxc/${ct.vmid}/config`, 'PUT', {
-		onboot: 1
-	});
-}
-
-export async function disableStartOnBoot(ct: { node: string | null; vmid: number | null }) {
-	if (!ct.node || !ct.vmid) return;
-	await pveFetch(`/nodes/${ct.node}/lxc/${ct.vmid}/config`, 'PUT', {
-		onboot: 0
 	});
 }
 
@@ -210,8 +214,10 @@ export async function suspendContainer(
 ) {
 	if (!ct.node || !ct.vmid) throw new Error('Container has no node or vmid');
 
-	await setContainerDescription(ct, `suspend: ${reason}`);
-	await disableStartOnBoot(ct);
+	await pveFetch(`/nodes/${ct.node}/lxc/${ct.vmid}/config`, 'PUT', {
+		description: `suspend: ${reason}`,
+		onboot: 0
+	});
 	await stopContainer({ node: ct.node, vmid: ct.vmid });
 }
 
@@ -236,8 +242,8 @@ export async function stopContainer(ct: { node: string; vmid: number }) {
 }
 
 export async function unsuspendContainer(ct: { node: string | null; vmid: number | null }) {
-	await setContainerDescription(ct, '');
-	await enableStartOnBoot(ct);
+	if (!ct.node || !ct.vmid) throw new Error('Container has no node or vmid');
+	await pveFetch(`/nodes/${ct.node}/lxc/${ct.vmid}/config`, 'PUT', { description: '', onboot: 1 });
 }
 
 export async function containerExists(ct: { node: string; vmid: number }) {
