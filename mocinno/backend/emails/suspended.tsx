@@ -76,8 +76,8 @@ export const SuspendedEmail = ({ email, username, ctid }: SuspendedEmailProps) =
 
 								<Text className={paragraph}>
 									Nothing on your container has been deleted. Once you ship a project to any
-									program, your container will be restored automatically, usually within a day of
-									your ship being approved.
+									program, your container will be restored automatically, though it may take a few
+									days.
 								</Text>
 
 								<Text className={paragraph}>

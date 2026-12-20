@@ -178,7 +178,9 @@
 				onclick={() => selectTab(tab.id)}
 			>
 				<h4 class="text-sm font-medium text-muted-foreground">{tab.title}</h4>
-				<p class="text-xl font-bold">{tab.rows.length.toLocaleString()}</p>
+				<p class="text-xl font-bold">
+					{(tab.id === 'toSuspend' ? dueCount : tab.rows.length).toLocaleString()}
+				</p>
 				<p class="text-sm text-muted-foreground">{tab.detail}</p>
 			</button>
 		{/each}
