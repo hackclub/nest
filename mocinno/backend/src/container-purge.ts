@@ -139,7 +139,7 @@ export async function purgeContainer(input: {
 			)[0]!.id;
 
 		try {
-			if (exists) await destroyContainer(ct);
+			if (exists) await destroyContainer({ ...ct, username: container.username });
 			await deleteEmailAccount(container.username);
 			await deleteAccountData(container, purgeId);
 		} catch (err) {

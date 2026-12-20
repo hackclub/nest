@@ -256,13 +256,13 @@ export async function containerExists(ct: { node: string; vmid: number }) {
 	return resources.data.some((resource) => resource.vmid === ct.vmid);
 }
 
-export async function destroyContainer(ct: { node: string; vmid: number }) {
+export async function destroyContainer(ct: { node: string; vmid: number; username: string }) {
 	await stopContainer(ct);
 
 	const backups = await pveFetch<{ data: Backup[] }>(
-		`/nodes/${ct.node}/storage/pbs/content?vmid=${ct.vmid}`
+		`/nodes/${ct.node}/storage/pbs/content?vmid=${ct.vmid}&content=backup`
 	);
-	for (const backup of backups.data.filter((b) => b.content === 'backup')) {
+	for (const backup of backups.data.filter((b) => b.notes === ct.username)) {
 		await pveFetch(
 			`/nodes/${ct.node}/storage/pbs/content/${encodeURIComponent(backup.volid)}`,
 			'DELETE'

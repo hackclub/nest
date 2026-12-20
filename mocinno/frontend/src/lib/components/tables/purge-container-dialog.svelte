@@ -20,10 +20,15 @@
 
 	const purge = async () => {
 		working = true;
-		const result = await trpc.admin.purgeContainer.mutate({ id, confirm, reason });
-		$flash = { message: result.message, type: result.success ? 'success' : 'error' };
-		working = false;
-		if (result.success) open = false;
+		try {
+			const result = await trpc.admin.purgeContainer.mutate({ id, confirm, reason });
+			$flash = { message: result.message, type: result.success ? 'success' : 'error' };
+			if (result.success) open = false;
+		} catch (err) {
+			$flash = { message: err instanceof Error ? err.message : String(err), type: 'error' };
+		} finally {
+			working = false;
+		}
 		await refreshAll();
 	};
 </script>

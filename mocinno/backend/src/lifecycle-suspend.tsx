@@ -160,6 +160,12 @@ async function suspendOne(
 	const container = await findContainerById(row.containerId);
 	if (!container?.vmid || !container.node) throw new Error('Container has no vmid or node');
 
+	const [exempt] = await db
+		.select({ email: schema.lifecycleExemptionsTable.email })
+		.from(schema.lifecycleExemptionsTable)
+		.where(eq(schema.lifecycleExemptionsTable.email, normalizeEmail(row.email)));
+	if (exempt) return 'exempt';
+
 	const config = await fetchContainerConfig({ node: container.node, vmid: container.vmid });
 	const description = config.description?.trim() ?? '';
 	if (description.toLowerCase().includes('suspend') && description !== NEVER_SHIPPED_DESCRIPTION) {
@@ -238,14 +244,14 @@ async function runSuspensions(current: SuspensionJob) {
 }
 
 export async function startLifecycleSuspensions(startedBy: string) {
-	if (job?.running) return { success: false, message: 'Suspensions are already running' };
-
 	if (!(await getBackfillStatus())?.startsWith('finished')) {
 		return {
 			success: false,
 			message: 'Unified backfill not finished'
 		};
 	}
+
+	if (job?.running) return { success: false, message: 'Suspensions are already running' };
 
 	const current: SuspensionJob = {
 		running: true,
