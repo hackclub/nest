@@ -25,6 +25,7 @@
 	import EmailControls from './email-controls.svelte';
 	import SuspendControls from './suspend-controls.svelte';
 	import Exemptions from './exemptions.svelte';
+	import RetryEmails from './retry-emails.svelte';
 
 	let { data } = $props();
 
@@ -207,6 +208,9 @@
 
 	<div class="flex flex-wrap items-center justify-end gap-2">
 		<Exemptions exemptions={lists.exemptions} onChanged={invalidateAll} />
+		{#if active.id === 'suspended' && lists.pendingEmails > 0}
+			<RetryEmails pending={lists.pendingEmails} onFinished={invalidateAll} />
+		{/if}
 		{#if active.id === 'toSuspend'}
 			<SuspendControls
 				due={dueCount}

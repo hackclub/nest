@@ -1,11 +1,11 @@
-import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import { render } from 'react-email';
 
 import { db, schema } from '@/db';
 import { findContainerById } from '@/db-helpers';
 import { SMTP_FROM } from '@/env';
 import { getBackfillStatus, getSyncError, syncShips } from '@/unified-sync';
-import { getSuspensionState, loadActiveSuspensions } from '@/lifecycle';
+import { getSuspensionState, pendingSuspensionEmails } from '@/lifecycle';
 import {
 	NEVER_SHIPPED_REASON,
 	normalizeEmail,
@@ -123,34 +123,46 @@ async function sendSuspensionEmail(target: SuspensionEmailTarget, sentBy: string
 }
 
 async function sendPendingSuspensionEmails(sentBy: string) {
-	const [active, records] = await Promise.all([
-		loadActiveSuspensions(),
-		db
-			.select({ email: emails.email, status: emails.status, updatedAt: emails.updated_at })
-			.from(emails)
-			.where(eq(emails.kind, 'suspended'))
+	const [{ confirmed }, emailRows] = await Promise.all([
+		getSuspensionState(),
+		db.select().from(emails)
 	]);
 
-	const handled = new Map(records.map((record) => [record.email, record]));
-	const pending = new Map<string, SuspensionEmailTarget>();
-
-	for (const row of active) {
-		if (row.reason !== NEVER_SHIPPED_REASON) continue;
-		const email = normalizeEmail(row.email);
-		const record = handled.get(email);
-		if (record && record.status !== 'failed' && record.updatedAt >= row.suspendedAt) continue;
-		if (!pending.has(email)) pending.set(email, { ...row, email });
-	}
-
 	const failed: { email: string; error: string }[] = [];
-	for (const target of pending.values()) {
+	let sent = 0;
+	for (const target of pendingSuspensionEmails(confirmed, emailRows)) {
 		try {
 			await sendSuspensionEmail(target, sentBy);
+			sent++;
 		} catch (err) {
 			failed.push({ email: target.email, error: errorMessage(err) });
 		}
 	}
-	return failed;
+	return { sent, failed };
+}
+
+export async function retrySuspensionEmails(sentBy: string) {
+	if (job?.running) return { success: false, message: 'Suspensions are running' };
+
+	const { sent, failed } = await exclusive(() => sendPendingSuspensionEmails(sentBy));
+	return {
+		success: failed.length === 0,
+		message: `${sent} sent, ${failed.length} failed`
+	};
+}
+
+export async function hasUnfinishedPurge(containerId: number) {
+	const [purge] = await db
+		.select({ id: schema.containerPurgesTable.id })
+		.from(schema.containerPurgesTable)
+		.where(
+			and(
+				eq(schema.containerPurgesTable.container_id, containerId),
+				isNull(schema.containerPurgesTable.finished_at)
+			)
+		)
+		.limit(1);
+	return !!purge;
 }
 
 async function suspendOne(
@@ -172,8 +184,6 @@ async function suspendOne(
 		return 'already suspended';
 	}
 
-	await suspendContainer(container, NEVER_SHIPPED_SUSPENSION);
-
 	const values = {
 		vmid: container.vmid,
 		node: container.node,
@@ -182,22 +192,32 @@ async function suspendOne(
 		reason: NEVER_SHIPPED_REASON,
 		suspended_by: suspendedBy,
 		suspended_at: new Date(),
+		confirmed_at: null,
 		restored_at: null,
 		restored_by: null,
 		restore_reason: null
 	};
 
-	const recorded = await db
+	const claimed = await db
 		.insert(suspensions)
 		.values({ container_id: container.id, ...values })
 		.onConflictDoUpdate({
 			target: suspensions.container_id,
 			set: values,
-			setWhere: isNotNull(suspensions.restored_at)
+			setWhere: or(isNotNull(suspensions.restored_at), isNull(suspensions.confirmed_at))
 		})
 		.returning({ id: suspensions.container_id });
 
-	return recorded.length === 0 ? 'already recorded as suspended' : null;
+	if (claimed.length === 0) return 'already recorded as suspended';
+
+	await suspendContainer(container, NEVER_SHIPPED_SUSPENSION);
+
+	await db
+		.update(suspensions)
+		.set({ confirmed_at: new Date() })
+		.where(eq(suspensions.container_id, container.id));
+
+	return null;
 }
 
 async function runSuspensions(current: SuspensionJob) {
@@ -240,7 +260,8 @@ async function runSuspensions(current: SuspensionJob) {
 	}
 
 	current.current = null;
-	current.emailFailed.push(...(await sendPendingSuspensionEmails(current.startedBy)));
+	const { failed } = await sendPendingSuspensionEmails(current.startedBy);
+	current.emailFailed.push(...failed);
 }
 
 export async function startLifecycleSuspensions(startedBy: string) {
@@ -284,8 +305,21 @@ export async function startLifecycleSuspensions(startedBy: string) {
 	return { success: true, message: 'Suspensions started' };
 }
 
-async function restore(containerId: number, restoredBy: string, reason: string) {
-	const container = await findContainerById(containerId);
+async function restore(
+	row: { containerId: number; email: string; resolution: string },
+	restoredBy: string
+) {
+	if (await hasUnfinishedPurge(row.containerId)) return false;
+
+	if (row.resolution === 'exempt') {
+		const [exempt] = await db
+			.select({ email: schema.lifecycleExemptionsTable.email })
+			.from(schema.lifecycleExemptionsTable)
+			.where(eq(schema.lifecycleExemptionsTable.email, normalizeEmail(row.email)));
+		if (!exempt) return false;
+	}
+
+	const container = await findContainerById(row.containerId);
 
 	if (container) {
 		if (!container.vmid || !container.node) throw new Error('Container has no vmid or node');
@@ -296,8 +330,9 @@ async function restore(containerId: number, restoredBy: string, reason: string) 
 
 	await db
 		.update(suspensions)
-		.set({ restored_at: new Date(), restored_by: restoredBy, restore_reason: reason })
-		.where(and(eq(suspensions.container_id, containerId), isNull(suspensions.restored_at)));
+		.set({ restored_at: new Date(), restored_by: restoredBy, restore_reason: row.resolution })
+		.where(and(eq(suspensions.container_id, row.containerId), isNull(suspensions.restored_at)));
+	return true;
 }
 
 export function restoreResolvedSuspensions(restoredBy: string) {
@@ -310,10 +345,8 @@ export function restoreResolvedSuspensions(restoredBy: string) {
 			if (unreachable.has(row.node)) continue;
 
 			try {
-				await withContainerLock(row.containerId, () =>
-					restore(row.containerId, restoredBy, row.resolution)
-				);
-				restored++;
+				const done = await withContainerLock(row.containerId, () => restore(row, restoredBy));
+				if (done) restored++;
 			} catch (err) {
 				console.error(`Failed to restore container ${row.containerId}:`, errorMessage(err));
 				if (err instanceof PveUnreachableError) unreachable.add(row.node);

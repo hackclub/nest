@@ -245,6 +245,7 @@ export const lifecycleSuspensionsTable = pgTable('lifecycle_suspensions', {
 	reason: text('reason').notNull(),
 	suspended_by: text('suspended_by').notNull(),
 	suspended_at: timestamp('suspended_at').defaultNow().notNull(),
+	confirmed_at: timestamp('confirmed_at'),
 	restored_at: timestamp('restored_at'),
 	restored_by: text('restored_by'),
 	restore_reason: text('restore_reason')

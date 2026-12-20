@@ -12,7 +12,7 @@ import {
 	type NodeLXCStatusStop,
 	type NodeLXCDelete
 } from './types/pve';
-import { isNull } from 'drizzle-orm';
+import { and, isNotNull, isNull } from 'drizzle-orm';
 import { db as database, schema } from './db';
 
 import * as env from './env';
@@ -207,7 +207,12 @@ export async function getFreedVmids() {
 	const rows = await database
 		.select({ vmid: schema.lifecycleSuspensionsTable.vmid })
 		.from(schema.lifecycleSuspensionsTable)
-		.where(isNull(schema.lifecycleSuspensionsTable.restored_at));
+		.where(
+			and(
+				isNull(schema.lifecycleSuspensionsTable.restored_at),
+				isNotNull(schema.lifecycleSuspensionsTable.confirmed_at)
+			)
+		);
 
 	return new Set(rows.map((row) => row.vmid));
 }

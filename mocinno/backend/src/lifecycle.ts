@@ -1,4 +1,4 @@
-import { desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import { db, schema } from '@/db';
 import { getSetting, setSetting } from '@/db-helpers';
@@ -192,7 +192,8 @@ export async function loadActiveSuspensions() {
 			username: schema.lifecycleSuspensionsTable.username,
 			reason: schema.lifecycleSuspensionsTable.reason,
 			suspendedBy: schema.lifecycleSuspensionsTable.suspended_by,
-			suspendedAt: schema.lifecycleSuspensionsTable.suspended_at
+			suspendedAt: schema.lifecycleSuspensionsTable.suspended_at,
+			confirmedAt: schema.lifecycleSuspensionsTable.confirmed_at
 		})
 		.from(schema.lifecycleSuspensionsTable)
 		.where(isNull(schema.lifecycleSuspensionsTable.restored_at));
@@ -215,22 +216,59 @@ export async function getSuspensionState(now = new Date()) {
 			.map((row) => [row.email, { status: row.status, sentAt: row.sent_at }])
 	);
 
+	const confirmed = active.filter((row) => row.confirmedAt);
+
 	return {
 		members,
 		shipRows,
 		emailRows,
 		exemptionRows,
 		active,
+		confirmed,
 		lists,
 		toSuspend: buildSuspensionList(
 			lists.toWarn,
 			warnings,
 			exempt,
-			new Set(active.map((row) => row.containerId)),
+			new Set(confirmed.map((row) => row.containerId)),
 			now
 		),
 		resolved: findResolvedSuspensions(active, shipRows, exempt)
 	};
+}
+
+type ActiveSuspensionRow = Awaited<ReturnType<typeof loadActiveSuspensions>>[number];
+
+const currentEmailStatus = (record: EmailRecord | undefined, since: Date) =>
+	record && record.updated_at >= since ? record.status : null;
+
+export function pendingSuspensionEmails(
+	confirmed: ActiveSuspensionRow[],
+	emailRows: EmailRecord[]
+) {
+	const records = new Map(
+		emailRows.filter((row) => row.kind === 'suspended').map((row) => [row.email, row])
+	);
+	const pending = new Map<
+		string,
+		{ containerId: number; vmid: number; email: string; username: string }
+	>();
+
+	for (const row of confirmed) {
+		if (row.reason !== NEVER_SHIPPED_REASON) continue;
+		const email = normalizeEmail(row.email);
+		if (pending.has(email)) continue;
+		const status = currentEmailStatus(records.get(email), row.suspendedAt);
+		if (status === 'sent' || status === 'sending') continue;
+		pending.set(email, {
+			containerId: row.containerId,
+			vmid: row.vmid,
+			email,
+			username: row.username
+		});
+	}
+
+	return [...pending.values()];
 }
 
 async function loadSuspensionStats() {
@@ -241,7 +279,12 @@ async function loadSuspensionStats() {
 			count: sql<number>`count(*)::int`
 		})
 		.from(schema.lifecycleSuspensionsTable)
-		.where(eq(schema.lifecycleSuspensionsTable.reason, NEVER_SHIPPED_REASON))
+		.where(
+			and(
+				eq(schema.lifecycleSuspensionsTable.reason, NEVER_SHIPPED_REASON),
+				isNotNull(schema.lifecycleSuspensionsTable.confirmed_at)
+			)
+		)
 		.groupBy(
 			schema.lifecycleSuspensionsTable.restore_reason,
 			sql`${schema.lifecycleSuspensionsTable.restored_at} is not null`
@@ -271,7 +314,7 @@ export async function getLifecycleLists() {
 		loadSuspensionStats()
 	]);
 
-	const { members, lists, emailRows, exemptionRows, active, toSuspend, resolved } = state;
+	const { members, lists, emailRows, exemptionRows, confirmed, toSuspend, resolved } = state;
 	const records = new Map(emailRows.map((row) => [`${row.kind}:${row.email}`, row]));
 	const resolution = new Map(resolved.map((row) => [row.containerId, row.resolution]));
 
@@ -281,11 +324,15 @@ export async function getLifecycleLists() {
 		toWarn: withEmailRecords(lists.toWarn, 'never_shipped', records),
 		stale: withEmailRecords(lists.stale, null, records),
 		toSuspend,
-		suspended: active.map((row) => ({
+		suspended: confirmed.map((row) => ({
 			...row,
 			resolution: resolution.get(row.containerId) ?? null,
-			emailed: records.get(`suspended:${normalizeEmail(row.email)}`)?.status ?? null
+			emailed: currentEmailStatus(
+				records.get(`suspended:${normalizeEmail(row.email)}`),
+				row.suspendedAt
+			)
 		})),
+		pendingEmails: pendingSuspensionEmails(confirmed, emailRows).length,
 		exemptions: exemptionRows,
 		suspensionStats,
 		notChecked: members.filter((m) => m.email && !m.hcaResult).length,

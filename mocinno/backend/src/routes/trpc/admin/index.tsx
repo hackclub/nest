@@ -38,8 +38,10 @@ import {
 import {
 	addExemptions,
 	getSuspensionJob,
+	hasUnfinishedPurge,
 	markRestoredByAdmin,
 	removeExemptions,
+	retrySuspensionEmails,
 	sendSuspensionTestEmail,
 	startLifecycleSuspensions,
 	withContainerLock
@@ -485,6 +487,9 @@ const adminRouter = router({
 				};
 			}
 		}),
+	retrySuspensionEmails: adminProcedure.mutation(({ ctx }) =>
+		retrySuspensionEmails(ctx.user.email)
+	),
 	getLifecycleSuspensionStatus: adminProcedure.query(() => getSuspensionJob()),
 	startLifecycleSuspensions: adminProcedure.mutation(async ({ ctx }) => {
 		return startLifecycleSuspensions(ctx.user.email);
@@ -685,6 +690,9 @@ const adminRouter = router({
 
 					return { success: true, message: `Container ${container.vmid} suspended` };
 				} else {
+					if (await hasUnfinishedPurge(container.id)) {
+						return { success: false, message: 'Purge unfinished, retry the purge' };
+					}
 					await unsuspendContainer(container);
 					await markRestoredByAdmin(container.id, ctx.user.email);
 
