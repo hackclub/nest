@@ -5,7 +5,7 @@ import { db, schema } from '@/db';
 import { findContainerById } from '@/db-helpers';
 import { SMTP_FROM } from '@/env';
 import { getBackfillStatus, getSyncError, syncShips } from '@/unified-sync';
-import { getSuspensionState } from '@/lifecycle';
+import { getSuspensionState, loadActiveSuspensions } from '@/lifecycle';
 import {
 	NEVER_SHIPPED_REASON,
 	normalizeEmail,
@@ -15,7 +15,6 @@ import {
 import transporter from '@/mail';
 import {
 	getContainerConfig,
-	isContainerSuspended,
 	NEVER_SHIPPED_SUSPENSION,
 	suspendContainer,
 	unsuspendContainer
@@ -23,6 +22,7 @@ import {
 import SuspendedEmail, { subject as suspendedSubject } from '@email/suspended';
 
 const SUSPEND_DELAY_MS = 1000;
+const NEVER_SHIPPED_DESCRIPTION = `suspend: ${NEVER_SHIPPED_SUSPENSION}`;
 
 const suspensions = schema.lifecycleSuspensionsTable;
 const emails = schema.lifecycleEmailsTable;
@@ -48,7 +48,19 @@ export const getSuspensionJob = () => job;
 
 let queue: Promise<unknown> = Promise.resolve();
 
-export function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+const containerLocks = new Map<number, Promise<unknown>>();
+
+export function withContainerLock<T>(containerId: number, fn: () => Promise<T>): Promise<T> {
+	const run = (containerLocks.get(containerId) ?? Promise.resolve()).then(fn, fn);
+	const tail = run.catch(() => {});
+	containerLocks.set(containerId, tail);
+	tail.then(() => {
+		if (containerLocks.get(containerId) === tail) containerLocks.delete(containerId);
+	});
+	return run;
+}
+
+function exclusive<T>(fn: () => Promise<T>): Promise<T> {
 	const run = queue.then(fn, fn);
 	queue = run.catch(() => {});
 	return run;
@@ -61,16 +73,19 @@ export async function sendSuspensionTestEmail(to: string) {
 	await transporter.sendMail({ from: SMTP_FROM, to, subject: `[TEST] ${suspendedSubject}`, html });
 }
 
-async function sendSuspensionEmail(row: SuspensionRow & { email: string }, sentBy: string) {
-	const email = normalizeEmail(row.email);
-	const [{ vmid } = { vmid: 0 }] = await db
-		.select({ vmid: suspensions.vmid })
-		.from(suspensions)
-		.where(eq(suspensions.container_id, row.containerId));
+type SuspensionEmailTarget = {
+	containerId: number;
+	vmid: number;
+	email: string;
+	username: string;
+};
+
+async function sendSuspensionEmail(target: SuspensionEmailTarget, sentBy: string) {
+	const email = normalizeEmail(target.email);
 	const where = and(eq(emails.email, email), eq(emails.kind, 'suspended'));
 	const values = {
-		container_id: row.containerId,
-		username: row.username,
+		container_id: target.containerId,
+		username: target.username,
 		status: 'sending',
 		error: null,
 		sent_by: sentBy,
@@ -85,7 +100,9 @@ async function sendSuspensionEmail(row: SuspensionRow & { email: string }, sentB
 
 	let delivered = false;
 	try {
-		const html = await render(<SuspendedEmail email={email} username={row.username} ctid={vmid} />);
+		const html = await render(
+			<SuspendedEmail email={email} username={target.username} ctid={target.vmid} />
+		);
 		await transporter.sendMail({ from: SMTP_FROM, to: email, subject: suspendedSubject, html });
 		delivered = true;
 
@@ -104,6 +121,37 @@ async function sendSuspensionEmail(row: SuspensionRow & { email: string }, sentB
 	}
 }
 
+async function sendPendingSuspensionEmails(sentBy: string) {
+	const [active, records] = await Promise.all([
+		loadActiveSuspensions(),
+		db
+			.select({ email: emails.email, status: emails.status, updatedAt: emails.updated_at })
+			.from(emails)
+			.where(eq(emails.kind, 'suspended'))
+	]);
+
+	const handled = new Map(records.map((record) => [record.email, record]));
+	const pending = new Map<string, SuspensionEmailTarget>();
+
+	for (const row of active) {
+		if (row.reason !== NEVER_SHIPPED_REASON) continue;
+		const email = normalizeEmail(row.email);
+		const record = handled.get(email);
+		if (record && record.status !== 'failed' && record.updatedAt >= row.suspendedAt) continue;
+		if (!pending.has(email)) pending.set(email, { ...row, email });
+	}
+
+	const failed: { email: string; error: string }[] = [];
+	for (const target of pending.values()) {
+		try {
+			await sendSuspensionEmail(target, sentBy);
+		} catch (err) {
+			failed.push({ email: target.email, error: errorMessage(err) });
+		}
+	}
+	return failed;
+}
+
 async function suspendOne(
 	row: SuspensionRow & { email: string },
 	suspendedBy: string
@@ -111,7 +159,14 @@ async function suspendOne(
 	const container = await findContainerById(row.containerId);
 	if (!container?.vmid || !container.node) throw new Error('Container has no vmid or node');
 
-	if (await isContainerSuspended(container)) return 'already suspended';
+	const config = await getContainerConfig(container);
+	if (!config) throw new Error('Could not read the container config');
+	const description = config.description?.trim() ?? '';
+	if (description.toLowerCase().includes('suspend') && description !== NEVER_SHIPPED_DESCRIPTION) {
+		return 'already suspended';
+	}
+
+	await suspendContainer(container, NEVER_SHIPPED_SUSPENSION);
 
 	const values = {
 		vmid: container.vmid,
@@ -126,7 +181,7 @@ async function suspendOne(
 		restore_reason: null
 	};
 
-	const claimed = await db
+	const recorded = await db
 		.insert(suspensions)
 		.values({ container_id: container.id, ...values })
 		.onConflictDoUpdate({
@@ -136,25 +191,7 @@ async function suspendOne(
 		})
 		.returning({ id: suspensions.container_id });
 
-	if (claimed.length === 0) return 'already recorded as suspended';
-
-	try {
-		await suspendContainer(container, NEVER_SHIPPED_SUSPENSION);
-	} catch (err) {
-		if (!(await isContainerSuspended(container))) {
-			await db
-				.update(suspensions)
-				.set({
-					restored_at: new Date(),
-					restored_by: 'system',
-					restore_reason: `suspend failed: ${errorMessage(err)}`
-				})
-				.where(eq(suspensions.container_id, container.id));
-		}
-		throw err;
-	}
-
-	return null;
+	return recorded.length === 0 ? 'already recorded as suspended' : null;
 }
 
 async function runSuspensions(current: SuspensionJob) {
@@ -170,37 +207,26 @@ async function runSuspensions(current: SuspensionJob) {
 	);
 	current.total = due.length;
 
-	const emailed = new Set<string>();
-
 	for (const row of due) {
 		current.current = row.username;
 
 		try {
-			const skipped = await suspendOne(row, current.startedBy);
-			if (skipped) {
-				current.skipped.push({ username: row.username, reason: skipped });
-				continue;
-			}
-			current.suspended++;
+			const skipped = await withContainerLock(row.containerId, () =>
+				suspendOne(row, current.startedBy)
+			);
+			if (skipped) current.skipped.push({ username: row.username, reason: skipped });
+			else current.suspended++;
 		} catch (err) {
 			const error = errorMessage(err);
 			console.error(`Lifecycle suspension failed for ${row.username}:`, error);
 			current.failed.push({ username: row.username, error });
-			continue;
-		}
-
-		const email = normalizeEmail(row.email);
-		if (!emailed.has(email)) {
-			emailed.add(email);
-			try {
-				await sendSuspensionEmail(row, current.startedBy);
-			} catch (err) {
-				current.emailFailed.push({ email, error: errorMessage(err) });
-			}
 		}
 
 		await Bun.sleep(SUSPEND_DELAY_MS);
 	}
+
+	current.current = null;
+	current.emailFailed.push(...(await sendPendingSuspensionEmails(current.startedBy)));
 }
 
 export async function startLifecycleSuspensions(startedBy: string) {
@@ -250,7 +276,7 @@ async function restore(containerId: number, restoredBy: string, reason: string) 
 	if (container) {
 		const config = await getContainerConfig(container);
 		if (!config) throw new Error('Could not read the container config');
-		if (config.description?.trim() === `suspend: ${NEVER_SHIPPED_SUSPENSION}`)
+		if (config.description?.trim() === NEVER_SHIPPED_DESCRIPTION)
 			await unsuspendContainer(container);
 	}
 
@@ -267,7 +293,9 @@ export function restoreResolvedSuspensions(restoredBy: string) {
 
 		for (const row of resolved) {
 			try {
-				await restore(row.containerId, restoredBy, row.resolution);
+				await withContainerLock(row.containerId, () =>
+					restore(row.containerId, restoredBy, row.resolution)
+				);
 				restored++;
 			} catch (err) {
 				console.error(`Failed to restore container ${row.containerId}:`, errorMessage(err));
@@ -317,8 +345,15 @@ export async function removeExemptions(list: string[]) {
 	return removed.length;
 }
 
-Bun.cron('0 5 * * *', () =>
-	restoreResolvedSuspensions('system').catch((err) =>
+Bun.cron('0 5 * * *', async () => {
+	await restoreResolvedSuspensions('system').catch((err) =>
 		console.error('Lifecycle restore failed:', errorMessage(err))
-	)
-);
+	);
+
+	const failed = await exclusive(() => sendPendingSuspensionEmails('system')).catch((err) => [
+		{ email: 'all', error: errorMessage(err) }
+	]);
+	for (const failure of failed) {
+		console.error(`Suspension email to ${failure.email} failed:`, failure.error);
+	}
+});

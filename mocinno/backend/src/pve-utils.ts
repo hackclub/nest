@@ -212,15 +212,27 @@ export async function suspendContainer(
 
 	await setContainerDescription(ct, `suspend: ${reason}`);
 	await disableStartOnBoot(ct);
+	await stopContainer({ node: ct.node, vmid: ct.vmid });
+}
 
-	const status = await getContainerStatus(ct);
-	if (status?.status === 'running') {
-		const stop = await pveFetch<{ data: NodeLXCStatusStop }>(
-			`/nodes/${ct.node}/lxc/${ct.vmid}/status/stop`,
-			'POST'
-		);
-		await waitForTask(ct.node, stop.data);
-	}
+async function currentStatus(ct: { node: string; vmid: number }) {
+	const current = await pveFetch<{ data: NodeLXCStatusCurrent }>(
+		`/nodes/${ct.node}/lxc/${ct.vmid}/status/current`
+	);
+	return current.data.status;
+}
+
+export async function stopContainer(ct: { node: string; vmid: number }) {
+	if ((await currentStatus(ct)) === 'stopped') return;
+
+	const stop = await pveFetch<{ data: NodeLXCStatusStop }>(
+		`/nodes/${ct.node}/lxc/${ct.vmid}/status/stop`,
+		'POST'
+	);
+	await waitForTask(ct.node, stop.data);
+
+	const status = await currentStatus(ct);
+	if (status !== 'stopped') throw new Error(`Container is still ${status} after stopping`);
 }
 
 export async function unsuspendContainer(ct: { node: string | null; vmid: number | null }) {
@@ -239,14 +251,7 @@ export async function containerExists(ct: { node: string; vmid: number }) {
 }
 
 export async function destroyContainer(ct: { node: string; vmid: number }) {
-	const status = await getContainerStatus(ct);
-	if (status?.status === 'running') {
-		const stop = await pveFetch<{ data: NodeLXCStatusStop }>(
-			`/nodes/${ct.node}/lxc/${ct.vmid}/status/stop`,
-			'POST'
-		);
-		await waitForTask(ct.node, stop.data);
-	}
+	await stopContainer(ct);
 
 	const backups = await pveFetch<{ data: Backup[] }>(
 		`/nodes/${ct.node}/storage/pbs/content?vmid=${ct.vmid}`

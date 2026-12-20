@@ -12,20 +12,19 @@ import { eq, or, inArray, sql, ilike, count } from 'drizzle-orm';
 import { ROOTFS, OS_TEMPLATE, SMTP_FROM, APP_DOMAIN } from '@/env';
 import { CONFIG, BASTION_PROXY_PUB_KEY } from '@/files';
 import {
-	disableStartOnBoot,
-	enableStartOnBoot,
 	getContainerStatus,
 	getNextNode,
 	getNextVmid,
 	getNodeStats,
 	isContainerSuspended,
 	pveFetch,
-	setContainerDescription,
+	suspendContainer,
+	unsuspendContainer,
 	waitForTask
 } from '@/pve-utils';
 import * as dbHelpers from '@/db-helpers';
 import { buildNet0, ipv6ForVmid, syncContainerNetwork } from '@/network';
-import type { NodeLXCDelete, NodeLXCPost, NodeLXCStatusStop } from '@/types';
+import type { NodeLXCDelete, NodeLXCPost } from '@/types';
 import transporter from '@/mail';
 import { getUnifiedStats } from '@/unified';
 import { getEngagementStats } from '@/engagement';
@@ -42,7 +41,8 @@ import {
 	markRestoredByAdmin,
 	removeExemptions,
 	sendSuspensionTestEmail,
-	startLifecycleSuspensions
+	startLifecycleSuspensions,
+	withContainerLock
 } from '@/lifecycle-suspend';
 import { getContainerUsage } from '@/container-usage';
 import { render } from 'react-email';
@@ -658,46 +658,40 @@ const adminRouter = router({
 	}),
 	toggleSuspend: adminProcedure
 		.input(z.object({ id: z.int(), reason: z.string().optional().default('Suspended by admin') }))
-		.mutation(async ({ ctx, input }) => {
-			const container = await db.query.containersTable.findFirst({
-				where: {
-					id: input.id
-				}
-			});
-
-			if (!container || !container.vmid) {
-				return { success: false, message: 'Container not found' };
-			}
-
-			const suspended = await isContainerSuspended(container);
-
-			setTimeout(requestNodeStats, 0);
-			if (!suspended) {
-				await setContainerDescription(container, `suspend: ${input.reason}`);
-				await disableStartOnBoot(container);
-
-				try {
-					const status = await getContainerStatus(container);
-					if (status?.status === 'running') {
-						const stopResult = await pveFetch<{ data: NodeLXCStatusStop }>(
-							`/nodes/${container.node}/lxc/${container.vmid}/status/stop`,
-							'POST'
-						);
-						await waitForTask(container.node, stopResult.data);
+		.mutation(({ ctx, input }) =>
+			withContainerLock(input.id, async () => {
+				const container = await db.query.containersTable.findFirst({
+					where: {
+						id: input.id
 					}
-				} catch {
-					// Ignore
+				});
+
+				if (!container || !container.vmid) {
+					return { success: false, message: 'Container not found' };
 				}
 
-				return { success: true, message: `Container ${container.vmid} suspended` };
-			} else {
-				await setContainerDescription(container, '');
-				await enableStartOnBoot(container);
-				await markRestoredByAdmin(container.id, ctx.user.email);
+				const suspended = await isContainerSuspended(container);
 
-				return { success: true, message: `Container ${container.vmid} unsuspended` };
-			}
-		}),
+				setTimeout(requestNodeStats, 0);
+				if (!suspended) {
+					try {
+						await suspendContainer(container, input.reason);
+					} catch (err) {
+						return {
+							success: false,
+							message: `Could not suspend container ${container.vmid}: ${err instanceof Error ? err.message : String(err)}`
+						};
+					}
+
+					return { success: true, message: `Container ${container.vmid} suspended` };
+				} else {
+					await unsuspendContainer(container);
+					await markRestoredByAdmin(container.id, ctx.user.email);
+
+					return { success: true, message: `Container ${container.vmid} unsuspended` };
+				}
+			})
+		),
 	purgeContainer: superadminProcedure
 		.input(z.object({ id: z.int(), confirm: z.string(), reason: z.string().trim().min(1) }))
 		.mutation(async ({ ctx, input }) => {

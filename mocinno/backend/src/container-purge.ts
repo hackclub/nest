@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 
 import { db, schema } from '@/db';
 import { normalizeEmail } from '@/lifecycle-lists';
-import { exclusive } from '@/lifecycle-suspend';
+import { withContainerLock } from '@/lifecycle-suspend';
 import { containerExists, destroyContainer, isContainerSuspended } from '@/pve-utils';
 import { scheduleSatelliteSync } from '@/satellite-sync';
 import { deleteEmailAccount } from '@/stalwart';
@@ -13,7 +13,7 @@ type PurgeResult = { success: boolean; message: string };
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-async function deleteAccountData(container: schema.Container) {
+async function deleteAccountData(container: schema.Container, purgeId: number) {
 	const [user] = container.user_id
 		? await db.select().from(schema.user).where(eq(schema.user.id, container.user_id))
 		: [];
@@ -68,6 +68,11 @@ async function deleteAccountData(container: schema.Container) {
 		if (ownApplications) await tx.delete(schema.applicationsTable).where(ownApplications);
 		await tx.delete(schema.containersTable).where(eq(schema.containersTable.id, container.id));
 		if (user) await tx.delete(schema.user).where(eq(schema.user.id, user.id));
+
+		await tx
+			.update(purges)
+			.set({ finished_at: new Date(), error: null })
+			.where(eq(purges.id, purgeId));
 	});
 }
 
@@ -77,22 +82,22 @@ export async function purgeContainer(input: {
 	reason: string;
 	by: string;
 }): Promise<PurgeResult> {
-	const [container] = await db
-		.select()
-		.from(schema.containersTable)
-		.where(eq(schema.containersTable.id, input.id));
+	return withContainerLock(input.id, async () => {
+		const [container] = await db
+			.select()
+			.from(schema.containersTable)
+			.where(eq(schema.containersTable.id, input.id));
 
-	if (!container) return { success: false, message: 'Container not found' };
-	if (input.confirm.trim() !== container.username) {
-		return { success: false, message: 'Username does not match' };
-	}
-	if (!container.vmid || !container.node) {
-		return { success: false, message: 'Container has no node or VMID' };
-	}
+		if (!container) return { success: false, message: 'Container not found' };
+		if (input.confirm.trim() !== container.username) {
+			return { success: false, message: 'Username does not match' };
+		}
+		if (!container.vmid || !container.node) {
+			return { success: false, message: 'Container has no node or VMID' };
+		}
 
-	const ct = { node: container.node, vmid: container.vmid };
+		const ct = { node: container.node, vmid: container.vmid };
 
-	return exclusive(async () => {
 		const [pending] = await db
 			.select()
 			.from(purges)
@@ -136,7 +141,7 @@ export async function purgeContainer(input: {
 		try {
 			if (exists) await destroyContainer(ct);
 			await deleteEmailAccount(container.username);
-			await deleteAccountData(container);
+			await deleteAccountData(container, purgeId);
 		} catch (err) {
 			const message = errorMessage(err);
 			await db.update(purges).set({ error: message }).where(eq(purges.id, purgeId));
@@ -146,10 +151,6 @@ export async function purgeContainer(input: {
 			};
 		}
 
-		await db
-			.update(purges)
-			.set({ finished_at: new Date(), error: null })
-			.where(eq(purges.id, purgeId));
 		scheduleSatelliteSync();
 
 		return { success: true, message: `Purged ${container.username}` };
