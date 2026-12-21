@@ -20,7 +20,8 @@ import {
 	pveFetch,
 	suspendContainer,
 	unsuspendContainer,
-	waitForTask
+	waitForTask,
+	containerExists
 } from '@/pve-utils';
 import * as dbHelpers from '@/db-helpers';
 import { buildNet0, ipv6ForVmid, syncContainerNetwork } from '@/network';
@@ -752,60 +753,87 @@ const adminRouter = router({
 						: serverConfig.templates;
 
 					const password = randomBytes(12).toString('hex');
-					const allocated = await dbHelpers.allocateIP(
-						serverConfig.ipv4.cidr,
-						serverConfig.ipv4.gateway
-					);
-
-					const net0 = buildNet0(serverConfig, vmid, allocated.ip);
-
-					const container = await dbHelpers.createContainer({
+					const container = await dbHelpers.createContainerWithAllocatedIP(serverConfig.ipv4, {
 						user_id: application.user_id,
 						sub: application.sub,
 						username: application.username,
 						sshKeys: [application.ssh_key],
-						ip: allocated.ip,
 						ipv6: ipv6ForVmid(serverConfig, vmid),
 						node
 					});
 
-					if (!container) {
+					if (!container?.ip) {
 						return { success: false, message: 'Failed to create database entry' };
 					}
+
+					const net0 = buildNet0(serverConfig, vmid, container.ip);
 
 					await db
 						.update(schema.applicationsTable)
 						.set({ status: 'approved', reviewed_by: ctx.user.id, reviewed_at: new Date() })
 						.where(eq(schema.applicationsTable.id, application.id));
 
-					pveFetch<{ data: NodeLXCPost }>(`/nodes/${node}/lxc`, 'POST', {
-						vmid,
-						ostemplate: templateConfig?.template || OS_TEMPLATE,
-						rootfs: serverConfig.rootfs || ROOTFS,
-						unprivileged: 1,
-						features: 'nesting=1',
-						cores: 2,
-						cpulimit: 2,
-						memory: 2048,
-						swap: 512,
-						net0,
-						hostname: application.username,
-						'ssh-public-keys': `${BASTION_PROXY_PUB_KEY}\n${application.ssh_key}`,
-						password,
-						start: 1,
-						onboot: 1
-					})
-						.then(async (result) => {
-							await waitForTask(node, result.data);
-							await fetch(`http://${serverConfig.hostIP}:9191/add/${vmid}`, {
-								headers: { Authorization: `Bearer ${process.env.NDP_API_KEY}` }
+					void (async () => {
+						let accepted = false;
+						try {
+							const result = await pveFetch<{ data: NodeLXCPost }>(`/nodes/${node}/lxc`, 'POST', {
+								vmid,
+								ostemplate: templateConfig?.template || OS_TEMPLATE,
+								rootfs: serverConfig.rootfs || ROOTFS,
+								unprivileged: 1,
+								features: 'nesting=1',
+								cores: 2,
+								cpulimit: 2,
+								memory: 2048,
+								swap: 512,
+								net0,
+								hostname: application.username,
+								'ssh-public-keys': `${BASTION_PROXY_PUB_KEY}\n${application.ssh_key}`,
+								password,
+								start: 1,
+								onboot: 1
 							});
+							accepted = true;
+							await waitForTask(node, result.data, 10 * 60 * 1000);
+						} catch (err) {
+							console.error(`Failed to create container ${vmid} on ${node}:`, err);
+							try {
+								if (accepted && (await containerExists({ node, vmid }))) {
+									const deleteResult = await pveFetch<{ data: NodeLXCDelete }>(
+										`/nodes/${node}/lxc/${vmid}`,
+										'DELETE',
+										{ force: true }
+									);
+									await waitForTask(node, deleteResult.data, 2 * 60 * 1000);
+								}
+							} catch (cleanupErr) {
+								console.error(
+									`Container ${vmid} on ${node} could not be removed, keeping its database row:`,
+									cleanupErr
+								);
+								return;
+							}
 
+							await db
+								.update(schema.applicationsTable)
+								.set({ status: 'pending', reviewed_by: null, reviewed_at: null })
+								.where(eq(schema.applicationsTable.id, application.id));
+							await db
+								.delete(schema.containersTable)
+								.where(eq(schema.containersTable.id, container.id));
+							return;
+						}
+
+						try {
 							await db
 								.update(schema.containersTable)
 								.set({ vmid })
 								.where(eq(schema.containersTable.id, container.id));
 							scheduleSatelliteSync();
+
+							await fetch(`http://${serverConfig.hostIP}:9191/add/${vmid}`, {
+								headers: { Authorization: `Bearer ${process.env.NDP_API_KEY}` }
+							});
 
 							await transporter.sendMail({
 								from: SMTP_FROM,
@@ -829,28 +857,10 @@ const adminRouter = router({
 									)
 								)
 							});
-						})
-						.catch(async (err) => {
-							console.error('Failed to create container:', err);
-							await db
-								.update(schema.applicationsTable)
-								.set({ status: 'pending', reviewed_by: null, reviewed_at: null })
-								.where(eq(schema.applicationsTable.id, application.id));
-
-							await db
-								.delete(schema.containersTable)
-								.where(eq(schema.containersTable.id, container.id));
-
-							const deleteResult = await pveFetch<{ data: NodeLXCDelete }>(
-								`/nodes/${node}/lxc/${vmid}`,
-								'DELETE',
-								{
-									force: true
-								}
-							);
-
-							await waitForTask(container.node, deleteResult.data);
-						});
+						} catch (err) {
+							console.error(`Container ${vmid} was created but finishing its setup failed:`, err);
+						}
+					})();
 
 					return {
 						success: true,
