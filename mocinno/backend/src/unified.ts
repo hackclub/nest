@@ -1,6 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 
 import { db, schema } from '@/db';
+import { NEVER_SHIPPED_REASON } from '@/lifecycle-lists';
 import { buildShipIndex, countParticipation } from '@/unified-airbridge';
 import { buildLastShipped, type LastShippedPoint } from '@/unified-last-shipped';
 import { getBackfillStatus, getLastSync, getSyncError, syncShips } from '@/unified-sync';
@@ -16,12 +17,14 @@ export type UnifiedHistoryPoint = {
 	recent: number;
 	stale: number;
 	none: number;
+	suspended: number;
 };
 
 export type UnifiedStats = {
 	totalUsers: number;
 	usersWithProjects: number;
 	usersRecent: number;
+	usersSuspended: number;
 	lastShipped: LastShippedPoint[];
 	history: Record<UnifiedHistoryRange, UnifiedHistoryPoint[]>;
 	lastSync: string | null;
@@ -87,13 +90,20 @@ function lastShipAtOrBefore(ships: number[], at: number): number {
 	return lo - 1;
 }
 
+type SuspensionPeriod = { from: number; to: number };
+
+type HistoryUser = {
+	ships: number[] | undefined;
+	joinedAt: number;
+	suspensions: SuspensionPeriod[] | undefined;
+};
+
+const isSuspendedAt = (user: HistoryUser, at: number) =>
+	user.suspensions?.some(({ from, to }) => from <= at && at < to) ?? false;
+
 // each point is a snapshot at the end of its bucket (or now, for the current one),
 // counting only users who had joined nest by then
-function buildHistory(
-	users: { ships: number[] | undefined; joinedAt: number }[],
-	buckets: Bucket[],
-	now: number
-): UnifiedHistoryPoint[] {
+function buildHistory(users: HistoryUser[], buckets: Bucket[], now: number): UnifiedHistoryPoint[] {
 	return buckets.map(({ start, end }) => {
 		const at = Math.min(end.getTime() - 1, now);
 		const cutoff = at - RECENT_WINDOW_DAYS * DAY;
@@ -101,50 +111,82 @@ function buildHistory(
 		let recent = 0;
 		let stale = 0;
 		let none = 0;
+		let suspended = 0;
 
 		for (const user of users) {
 			if (user.joinedAt > at) continue;
 
 			const i = user.ships ? lastShipAtOrBefore(user.ships, at) : -1;
 
-			if (i === -1) none++;
-			else if (user.ships![i]! >= cutoff) recent++;
+			if (i === -1) {
+				if (isSuspendedAt(user, at)) suspended++;
+				else none++;
+			} else if (user.ships![i]! >= cutoff) recent++;
 			else stale++;
 		}
 
-		return { start: localDate(start), end: new Date(at).toISOString(), recent, stale, none };
+		return {
+			start: localDate(start),
+			end: new Date(at).toISOString(),
+			recent,
+			stale,
+			none,
+			suspended
+		};
 	});
 }
 
 let cached: UnifiedStats | null = null;
 
 export async function refreshUnifiedStats(): Promise<UnifiedStats> {
-	const [shipRows, lastSync, backfill, containerRows, applicationRows] = await Promise.all([
-		db
-			.select({
-				email: schema.unifiedShipsTable.email,
-				approvedAt: schema.unifiedShipsTable.approved_at
-			})
-			.from(schema.unifiedShipsTable),
-		getLastSync(),
-		getBackfillStatus(),
-		db
-			.select({
-				sub: schema.containersTable.sub,
-				created_at: schema.containersTable.created_at,
-				email: schema.user.email,
-				user_created_at: schema.user.createdAt
-			})
-			.from(schema.containersTable)
-			.leftJoin(schema.user, eq(schema.containersTable.user_id, schema.user.id)),
-		db
-			.select({
-				sub: schema.applicationsTable.sub,
-				email: schema.applicationsTable.email,
-				created_at: schema.applicationsTable.created_at
-			})
-			.from(schema.applicationsTable)
-	]);
+	const [shipRows, lastSync, backfill, containerRows, applicationRows, suspensionRows] =
+		await Promise.all([
+			db
+				.select({
+					email: schema.unifiedShipsTable.email,
+					approvedAt: schema.unifiedShipsTable.approved_at
+				})
+				.from(schema.unifiedShipsTable),
+			getLastSync(),
+			getBackfillStatus(),
+			db
+				.select({
+					id: schema.containersTable.id,
+					sub: schema.containersTable.sub,
+					created_at: schema.containersTable.created_at,
+					email: schema.user.email,
+					user_created_at: schema.user.createdAt
+				})
+				.from(schema.containersTable)
+				.leftJoin(schema.user, eq(schema.containersTable.user_id, schema.user.id)),
+			db
+				.select({
+					sub: schema.applicationsTable.sub,
+					email: schema.applicationsTable.email,
+					created_at: schema.applicationsTable.created_at
+				})
+				.from(schema.applicationsTable),
+			db
+				.select({
+					containerId: schema.lifecycleSuspensionsTable.container_id,
+					suspendedAt: schema.lifecycleSuspensionsTable.suspended_at,
+					restoredAt: schema.lifecycleSuspensionsTable.restored_at
+				})
+				.from(schema.lifecycleSuspensionsTable)
+				.where(
+					and(
+						eq(schema.lifecycleSuspensionsTable.reason, NEVER_SHIPPED_REASON),
+						isNotNull(schema.lifecycleSuspensionsTable.confirmed_at)
+					)
+				)
+		]);
+
+	const suspensionByContainer = new Map<number, SuspensionPeriod>(
+		suspensionRows.map((row) => [
+			row.containerId,
+			{ from: row.suspendedAt.getTime(), to: row.restoredAt?.getTime() ?? Infinity }
+		])
+	);
 
 	const emailBySub = new Map<string, { email: string; createdAt: number }>();
 
@@ -161,6 +203,7 @@ export async function refreshUnifiedStats(): Promise<UnifiedStats> {
 
 	const emails: string[] = [];
 	const joinedByEmail = new Map<string, number>();
+	const suspensionsByEmail = new Map<string, SuspensionPeriod[]>();
 	let unresolved = 0;
 
 	for (const container of containerRows) {
@@ -181,6 +224,11 @@ export async function refreshUnifiedStats(): Promise<UnifiedStats> {
 		if (key && (previous === undefined || joinedAt < previous)) {
 			joinedByEmail.set(key, joinedAt);
 		}
+
+		const suspension = suspensionByContainer.get(container.id);
+		if (key && suspension) {
+			suspensionsByEmail.set(key, [...(suspensionsByEmail.get(key) ?? []), suspension]);
+		}
 	}
 
 	if (unresolved > 0) {
@@ -193,11 +241,14 @@ export async function refreshUnifiedStats(): Promise<UnifiedStats> {
 
 	const users = [...joinedByEmail].map(([email, joinedAt]) => ({
 		ships: index.shipsByEmail.get(email),
-		joinedAt
+		joinedAt,
+		suspensions: suspensionsByEmail.get(email)
 	}));
 
 	cached = {
 		...counts,
+		usersSuspended: users.filter((user) => !user.ships && isSuspendedAt(user, now.getTime()))
+			.length,
 		lastShipped: buildLastShipped(users, now),
 		history: {
 			'30d': buildHistory(users, dailyBuckets(now, 30), now.getTime()),

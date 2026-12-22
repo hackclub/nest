@@ -1,7 +1,12 @@
 <script lang="ts">
-	let { recent, stale, none }: { recent: number; stale: number; none: number } = $props();
+	let {
+		recent,
+		stale,
+		none,
+		suspended
+	}: { recent: number; stale: number; none: number; suspended: number } = $props();
 
-	const total = $derived(recent + stale + none);
+	const total = $derived(recent + stale + none + suspended);
 	const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
 
 	const segments = $derived([
@@ -17,7 +22,13 @@
 			value: stale,
 			color: 'var(--unified-stale)'
 		},
-		{ key: 'none', label: 'No projects', value: none, color: 'var(--unified-none)' }
+		{ key: 'none', label: 'No projects', value: none, color: 'var(--unified-none)' },
+		{
+			key: 'suspended',
+			label: 'No projects, suspended',
+			value: suspended,
+			color: 'var(--destructive)'
+		}
 	]);
 
 	const RADIUS = 60;

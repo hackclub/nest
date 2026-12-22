@@ -10,7 +10,7 @@
 	const stats = $derived(data.stats);
 
 	const usersStale = $derived(stats.usersWithProjects - stats.usersRecent);
-	const usersNone = $derived(stats.totalUsers - stats.usersWithProjects);
+	const usersNone = $derived(stats.totalUsers - stats.usersWithProjects - stats.usersSuspended);
 
 	const pct = (n: number) => (stats.totalUsers > 0 ? Math.round((n / stats.totalUsers) * 100) : 0);
 </script>
@@ -71,7 +71,12 @@
 	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 		<div class="rounded-md border border-border p-4">
 			<h4 class="mb-4 text-sm font-medium text-muted-foreground">Nest users in Unified</h4>
-			<UnifiedBreakdownChart recent={stats.usersRecent} stale={usersStale} none={usersNone} />
+			<UnifiedBreakdownChart
+				recent={stats.usersRecent}
+				stale={usersStale}
+				none={usersNone}
+				suspended={stats.usersSuspended}
+			/>
 		</div>
 
 		<div class="rounded-md border border-border p-4">
@@ -99,6 +104,11 @@
 						<td class="py-2">No projects</td>
 						<td class="py-2 text-end tabular-nums">{usersNone.toLocaleString()}</td>
 						<td class="py-2 text-end tabular-nums">{pct(usersNone)}%</td>
+					</tr>
+					<tr class="border-b border-border text-destructive">
+						<td class="py-2">No projects, suspended</td>
+						<td class="py-2 text-end tabular-nums">{stats.usersSuspended.toLocaleString()}</td>
+						<td class="py-2 text-end tabular-nums">{pct(stats.usersSuspended)}%</td>
 					</tr>
 					<tr>
 						<td class="py-2 font-medium">Total</td>

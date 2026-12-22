@@ -12,7 +12,7 @@ import {
 	type NodeLXCStatusStop,
 	type NodeLXCDelete
 } from './types/pve';
-import { and, isNotNull, isNull } from 'drizzle-orm';
+import { and, count, eq, isNotNull, isNull } from 'drizzle-orm';
 import { db as database, schema } from './db';
 
 import * as env from './env';
@@ -215,6 +215,25 @@ export async function getFreedVmids() {
 		);
 
 	return new Set(rows.map((row) => row.vmid));
+}
+
+export async function getSuspendedCountsByNode() {
+	const rows = await database
+		.select({ node: schema.containersTable.node, count: count() })
+		.from(schema.lifecycleSuspensionsTable)
+		.innerJoin(
+			schema.containersTable,
+			eq(schema.containersTable.id, schema.lifecycleSuspensionsTable.container_id)
+		)
+		.where(
+			and(
+				isNull(schema.lifecycleSuspensionsTable.restored_at),
+				isNotNull(schema.lifecycleSuspensionsTable.confirmed_at)
+			)
+		)
+		.groupBy(schema.containersTable.node);
+
+	return new Map(rows.map((row) => [row.node, row.count]));
 }
 
 export async function suspendContainer(

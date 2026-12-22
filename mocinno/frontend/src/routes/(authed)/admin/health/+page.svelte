@@ -35,7 +35,10 @@
 					<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
 						<div class="rounded-md border border-border p-4">
 							<h4 class="text-sm font-medium text-muted-foreground">Total containers</h4>
-							<p class="text-xl font-bold">{node.stats.container_count}</p>
+							<p class="text-xl font-bold">
+								{node.stats.container_count - node.suspended}
+								<span class="text-destructive">(+{node.suspended})</span>
+							</p>
 						</div>
 						<div class="rounded-md border border-border p-4">
 							<h4 class="text-sm font-medium text-muted-foreground">CPU Usage</h4>

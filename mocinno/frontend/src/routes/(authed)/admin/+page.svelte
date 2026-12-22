@@ -15,7 +15,9 @@
 	const engagement = $derived(data.engagement);
 
 	const usersStale = $derived(unified.usersWithProjects - unified.usersRecent);
-	const usersNone = $derived(unified.totalUsers - unified.usersWithProjects);
+	const usersNone = $derived(
+		unified.totalUsers - unified.usersWithProjects - unified.usersSuspended
+	);
 
 	const ACTIVE_TILES = [
 		{ key: 'today', label: 'Active today' },
@@ -114,7 +116,12 @@
 		</div>
 		<div class="rounded-md border border-border p-4">
 			<h4 class="mb-4 text-sm font-medium text-muted-foreground">Nest users in Unified</h4>
-			<UnifiedBreakdownChart recent={unified.usersRecent} stale={usersStale} none={usersNone} />
+			<UnifiedBreakdownChart
+				recent={unified.usersRecent}
+				stale={usersStale}
+				none={usersNone}
+				suspended={unified.usersSuspended}
+			/>
 		</div>
 	</div>
 

@@ -16,6 +16,7 @@ import {
 	getNextNode,
 	getNextVmid,
 	getNodeStats,
+	getSuspendedCountsByNode,
 	isContainerSuspended,
 	pveFetch,
 	suspendContainer,
@@ -61,6 +62,7 @@ let nodeStats:
 	| {
 			name: string;
 			stats: Awaited<ReturnType<typeof getNodeStats>>;
+			suspended: number;
 	  }[]
 	| null = null;
 
@@ -68,10 +70,11 @@ async function requestNodeStats() {
 	try {
 		const nodes = CONFIG.servers.map((s) => s.node);
 
+		const suspended = await getSuspendedCountsByNode();
 		const stats = await Promise.all(
 			nodes.map(async (node) => {
 				const stats = await getNodeStats(node);
-				return { name: node, stats };
+				return { name: node, stats, suspended: suspended.get(node) ?? 0 };
 			})
 		);
 

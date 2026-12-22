@@ -1,5 +1,12 @@
 <script lang="ts">
-	type Point = { start: string; end: string; recent: number; stale: number; none: number };
+	type Point = {
+		start: string;
+		end: string;
+		recent: number;
+		stale: number;
+		none: number;
+		suspended: number;
+	};
 	type Range = '30d' | '6m' | '1y';
 
 	let { history }: { history: Record<Range, Point[]> } = $props();
@@ -24,7 +31,13 @@
 			short: 'Older',
 			color: 'var(--unified-stale)'
 		},
-		{ key: 'none', label: 'Never shipped', short: 'Never', color: 'var(--unified-none)' }
+		{ key: 'none', label: 'Never shipped', short: 'Never', color: 'var(--unified-none)' },
+		{
+			key: 'suspended',
+			label: 'Never shipped, suspended',
+			short: 'Suspended',
+			color: 'var(--destructive)'
+		}
 	] as const;
 
 	let range = $state<Range>('30d');
@@ -58,7 +71,7 @@
 		return range === '6m' ? `Week of ${day}` : day;
 	};
 
-	const total = (p: Point) => p.recent + p.stale + p.none;
+	const total = (p: Point) => p.recent + p.stale + p.none + p.suspended;
 	const pct = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0);
 
 	const HEIGHT = 240;
@@ -227,7 +240,7 @@
 						tabindex="0"
 						aria-label="{fullLabel(
 							point
-						)}: {point.recent} shipped in last 90d, {point.stale} shipped earlier, {point.none} never shipped"
+						)}: {point.recent} shipped in last 90d, {point.stale} shipped earlier, {point.none} never shipped, {point.suspended} never shipped and suspended"
 						class="outline-none"
 						onpointerenter={() => (hovered = i)}
 						onpointerleave={() => (hovered = null)}
