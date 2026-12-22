@@ -35,7 +35,7 @@ export const columns = columnHelper.columns([
 				id: row.original.id,
 				reviewer: row.original.reviewer ?? row.original.reviewed_by,
 				rejectionReason: row.original.rejection_reason,
-				status: row.original.status as 'pending' | 'approved' | 'rejected'
+				status: row.original.status as 'pending' | 'failed' | 'approved' | 'rejected'
 			});
 		},
 		header: 'Actions'

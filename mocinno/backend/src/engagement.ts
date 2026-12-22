@@ -135,7 +135,7 @@ async function getFunnel(since: Date | null): Promise<Funnel> {
 			select a.*, coalesce('u:' || a.user_id, 'u:' || k.user_id, 'sub:' || nullif(a.sub, '')) as who
 			from applications a left join known_users k on k.sub = a.sub
 		), applicants as (
-			select who, min(created_at) as first_application, bool_or(status = 'pending') as pending
+			select who, min(created_at) as first_application, bool_or(status in ('pending', 'failed')) as pending
 			from application_records where who is not null group by who
 		), owners as (
 			select c.*, coalesce('u:' || c.user_id, 'u:' || k.user_id, 'sub:' || nullif(c.sub, ''),

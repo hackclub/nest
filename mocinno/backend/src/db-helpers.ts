@@ -115,10 +115,16 @@ async function findFreeIP(tx: Tx, ipv4: { cidr: string; gateway: string; reserve
 
 export async function createContainerWithAllocatedIP(
 	ipv4: { cidr: string; gateway: string; reserved?: string[] },
-	container: Omit<Parameters<typeof createContainer>[0], 'ip'>
+	container: Omit<Parameters<typeof createContainer>[0], 'ip' | 'ipv6' | 'vmid'>,
+	pickVmid: (usedVmids: Set<number>) => Promise<{ vmid: number; ipv6: string | null }>
 ) {
 	return db.transaction(async (tx) => {
 		await tx.execute(sql`select pg_advisory_xact_lock(${IP_ALLOCATION_LOCK})`);
+		const vmidRows = await tx
+			.select({ vmid: containersTable.vmid })
+			.from(containersTable)
+			.where(isNotNull(containersTable.vmid));
+		const { vmid, ipv6 } = await pickVmid(new Set(vmidRows.map((r) => r.vmid!)));
 		const ip = await findFreeIP(tx, ipv4);
 		const [row] = await tx
 			.insert(containersTable)
@@ -127,13 +133,14 @@ export async function createContainerWithAllocatedIP(
 				user_id: container.user_id,
 				username: container.username,
 				ssh_keys: container.sshKeys,
-				vmid: container.vmid,
+				vmid,
 				ip,
-				ipv6: container.ipv6 || null,
+				ipv6,
 				node: container.node
 			})
 			.returning();
-		return row;
+		if (!row) throw new Error('Failed to create database entry');
+		return { ...row, vmid, ip };
 	});
 }
 

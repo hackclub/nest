@@ -9,7 +9,7 @@ import {
 import { z } from 'zod';
 import { db, schema } from '@/db';
 import { eq, or, inArray, sql, ilike, count } from 'drizzle-orm';
-import { ROOTFS, OS_TEMPLATE, SMTP_FROM, APP_DOMAIN } from '@/env';
+import { ROOTFS, OS_TEMPLATE, SMTP_FROM } from '@/env';
 import { CONFIG, BASTION_PROXY_PUB_KEY } from '@/files';
 import {
 	getContainerStatus,
@@ -20,12 +20,15 @@ import {
 	pveFetch,
 	suspendContainer,
 	unsuspendContainer,
-	waitForTask,
-	containerExists
+	waitForTask
 } from '@/pve-utils';
 import * as dbHelpers from '@/db-helpers';
+import {
+	createApprovedContainer,
+	finishContainerSetup,
+	recoverFailedCreation
+} from '@/container-create';
 import { buildNet0, ipv6ForVmid, syncContainerNetwork } from '@/network';
-import type { NodeLXCDelete, NodeLXCPost } from '@/types';
 import transporter from '@/mail';
 import { getUnifiedStats } from '@/unified';
 import { getEngagementStats } from '@/engagement';
@@ -50,8 +53,6 @@ import {
 } from '@/lifecycle-suspend';
 import { getContainerUsage } from '@/container-usage';
 import { render } from 'react-email';
-import ApprovedEmail from '@email/approved';
-import ApprovedShardEmail from '@email/approved-shard';
 import RejectedEmail from '@email/rejected';
 import { applicationReviewSchema } from '@/application-review';
 import { scheduleSatelliteSync } from '@/satellite-sync';
@@ -386,7 +387,7 @@ const adminRouter = router({
 
 			const pendingApplications = await db.query.applicationsTable.findMany({
 				where: {
-					status: 'pending'
+					status: { in: ['pending', 'failed'] }
 				},
 				orderBy: {
 					created_at: 'asc'
@@ -726,12 +727,42 @@ const adminRouter = router({
 				return { success: false, message: 'Application not found' };
 			}
 
-			if (application.status !== 'pending') {
+			if (application.status !== 'pending' && application.status !== 'failed') {
 				return { success: false, message: 'Application has already been processed' };
 			}
 
 			switch (input.action) {
 				case 'approve': {
+					// This situation might happen in-between migrations but not in the near future
+					const email = application.user?.email ?? application.email!;
+					const approved = {
+						status: 'approved',
+						reviewed_by: ctx.user.id,
+						reviewed_at: new Date()
+					};
+
+					if (application.status === 'failed') {
+						const leftover = await recoverFailedCreation(application.username);
+						if (leftover.state === 'blocked') {
+							return { success: false, message: leftover.message };
+						}
+						if (leftover.state === 'running') {
+							const leftoverConfig = CONFIG.servers.find((s) => s.node === leftover.node);
+							if (!leftoverConfig) {
+								return { success: false, message: `No server config for ${leftover.node}` };
+							}
+							await db
+								.update(schema.applicationsTable)
+								.set(approved)
+								.where(eq(schema.applicationsTable.id, application.id));
+							void finishContainerSetup(application, email, leftover.vmid, leftoverConfig);
+							return {
+								success: true,
+								message: `Container ${leftover.vmid} had already been created, application approved`
+							};
+						}
+					}
+
 					const node = await getNextNode();
 
 					const serverConfig = CONFIG.servers.find((s) => s.node === node);
@@ -743,8 +774,6 @@ const adminRouter = router({
 						};
 					}
 
-					const vmid = await getNextVmid(node);
-
 					setTimeout(requestNodeStats, 0);
 
 					const templateConfig = Array.isArray(serverConfig.templates)
@@ -753,114 +782,51 @@ const adminRouter = router({
 						: serverConfig.templates;
 
 					const password = randomBytes(12).toString('hex');
-					const container = await dbHelpers.createContainerWithAllocatedIP(serverConfig.ipv4, {
-						user_id: application.user_id,
-						sub: application.sub,
-						username: application.username,
-						sshKeys: [application.ssh_key],
-						ipv6: ipv6ForVmid(serverConfig, vmid),
-						node
-					});
-
-					if (!container?.ip) {
-						return { success: false, message: 'Failed to create database entry' };
-					}
-
-					const net0 = buildNet0(serverConfig, vmid, container.ip);
+					const container = await dbHelpers.createContainerWithAllocatedIP(
+						serverConfig.ipv4,
+						{
+							user_id: application.user_id,
+							sub: application.sub,
+							username: application.username,
+							sshKeys: [application.ssh_key],
+							node
+						},
+						async (usedVmids) => {
+							const vmid = await getNextVmid(node, usedVmids);
+							return { vmid, ipv6: ipv6ForVmid(serverConfig, vmid) };
+						}
+					);
+					const { vmid } = container;
 
 					await db
 						.update(schema.applicationsTable)
-						.set({ status: 'approved', reviewed_by: ctx.user.id, reviewed_at: new Date() })
+						.set(approved)
 						.where(eq(schema.applicationsTable.id, application.id));
 
-					void (async () => {
-						let accepted = false;
-						try {
-							const result = await pveFetch<{ data: NodeLXCPost }>(`/nodes/${node}/lxc`, 'POST', {
-								vmid,
-								ostemplate: templateConfig?.template || OS_TEMPLATE,
-								rootfs: serverConfig.rootfs || ROOTFS,
-								unprivileged: 1,
-								features: 'nesting=1',
-								cores: 2,
-								cpulimit: 2,
-								memory: 2048,
-								swap: 512,
-								net0,
-								hostname: application.username,
-								'ssh-public-keys': `${BASTION_PROXY_PUB_KEY}\n${application.ssh_key}`,
-								password,
-								start: 1,
-								onboot: 1
-							});
-							accepted = true;
-							await waitForTask(node, result.data, 10 * 60 * 1000);
-						} catch (err) {
-							console.error(`Failed to create container ${vmid} on ${node}:`, err);
-							try {
-								if (accepted && (await containerExists({ node, vmid }))) {
-									const deleteResult = await pveFetch<{ data: NodeLXCDelete }>(
-										`/nodes/${node}/lxc/${vmid}`,
-										'DELETE',
-										{ force: true }
-									);
-									await waitForTask(node, deleteResult.data, 2 * 60 * 1000);
-								}
-							} catch (cleanupErr) {
-								console.error(
-									`Container ${vmid} on ${node} could not be removed, keeping its database row:`,
-									cleanupErr
-								);
-								return;
-							}
-
-							await db
-								.update(schema.applicationsTable)
-								.set({ status: 'pending', reviewed_by: null, reviewed_at: null })
-								.where(eq(schema.applicationsTable.id, application.id));
-							await db
-								.delete(schema.containersTable)
-								.where(eq(schema.containersTable.id, container.id));
-							return;
+					void createApprovedContainer({
+						application,
+						email,
+						container: { id: container.id, node, vmid },
+						serverConfig,
+						params: {
+							ostemplate: templateConfig?.template || OS_TEMPLATE,
+							rootfs: serverConfig.rootfs || ROOTFS,
+							unprivileged: 1,
+							features: 'nesting=1',
+							cores: 2,
+							cpulimit: 2,
+							memory: 2048,
+							swap: 512,
+							net0: buildNet0(serverConfig, vmid, container.ip),
+							hostname: application.username,
+							'ssh-public-keys': `${BASTION_PROXY_PUB_KEY}\n${application.ssh_key}`,
+							password,
+							start: 1,
+							onboot: 1
 						}
-
-						try {
-							await db
-								.update(schema.containersTable)
-								.set({ vmid })
-								.where(eq(schema.containersTable.id, container.id));
-							scheduleSatelliteSync();
-
-							await fetch(`http://${serverConfig.hostIP}:9191/add/${vmid}`, {
-								headers: { Authorization: `Bearer ${process.env.NDP_API_KEY}` }
-							});
-
-							await transporter.sendMail({
-								from: SMTP_FROM,
-								to: application.user?.email ?? application.email!, // This situation might happen in-between migrations but not in the near future
-								subject: 'Nest account approved!',
-								html: await render(
-									serverConfig.shard ? (
-										<ApprovedShardEmail
-											username={application.username}
-											shard={serverConfig.shard}
-											region={serverConfig.location}
-											domain={APP_DOMAIN || 'hackclub.app'}
-											url={APP_DOMAIN || 'https://dashboard.hackclub.app'}
-										/>
-									) : (
-										<ApprovedEmail
-											username={application.username}
-											domain={APP_DOMAIN || 'hackclub.app'}
-											url={APP_DOMAIN || 'https://dashboard.hackclub.app'}
-										/>
-									)
-								)
-							});
-						} catch (err) {
-							console.error(`Container ${vmid} was created but finishing its setup failed:`, err);
-						}
-					})();
+					}).catch((err) => {
+						console.error(`Failed to record the outcome of creating container ${vmid}:`, err);
+					});
 
 					return {
 						success: true,
@@ -868,6 +834,13 @@ const adminRouter = router({
 					};
 				}
 				case 'reject': {
+					if (application.status === 'failed') {
+						return {
+							success: false,
+							message: 'Container creation failed partway, retry the approval instead'
+						};
+					}
+
 					await db
 						.update(schema.applicationsTable)
 						.set({

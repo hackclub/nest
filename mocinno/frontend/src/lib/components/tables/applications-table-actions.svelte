@@ -24,7 +24,7 @@
 		reviewer,
 		rejectionReason
 	}: {
-		status: 'pending' | 'approved' | 'rejected';
+		status: 'pending' | 'failed' | 'approved' | 'rejected';
 		id: number;
 		reviewer: string | Application['reviewer'];
 		rejectionReason: string | null;
@@ -134,8 +134,10 @@
 						disabled={processWorking}
 						onclick={() => {
 							rejectOpen = false;
-						}}>Cancel</Button
+						}}
 					>
+						Cancel
+					</Button>
 					<Button type="submit" variant="destructive" disabled={processWorking || !reason.trim()}>
 						{#if processWorking}<Spinner />{/if}
 						Reject and send email
@@ -144,10 +146,16 @@
 			</form>
 		</Dialog.Content>
 	</Dialog.Root>
+{:else if status === 'failed'}
+	<p class="mb-2 text-sm whitespace-normal text-destructive">Container creation failed</p>
+	<Button onclick={() => processApplication('approve')} disabled={processWorking}>
+		{#if processWorking}<Spinner />{/if}
+		Retry
+	</Button>
 {:else if status === 'approved'}
-	<span class="max-w-1/16 text-sm wrap-break-word whitespace-normal text-primary"
-		>Approved by {typeof reviewer === 'string' ? reviewer : reviewer?.email}</span
-	>
+	<span class="max-w-1/16 text-sm wrap-break-word whitespace-normal text-primary">
+		Approved by {typeof reviewer === 'string' ? reviewer : reviewer?.email}
+	</span>
 {:else if status === 'rejected'}
 	<div class="text-sm wrap-break-word whitespace-normal text-destructive">
 		<span>Rejected by {typeof reviewer === 'string' ? reviewer : reviewer?.email}</span>
