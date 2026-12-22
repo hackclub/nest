@@ -16,6 +16,7 @@ interface ServerConfig {
 	ipv4: {
 		cidr: string;
 		gateway: string;
+		reserved?: string[];
 	};
 	ipv6: {
 		prefix: string;

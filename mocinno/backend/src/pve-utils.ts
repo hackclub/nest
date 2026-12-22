@@ -17,7 +17,6 @@ import { db as database, schema } from './db';
 
 import * as env from './env';
 import * as files from './files';
-import * as db from './db-helpers';
 import { formatUptime } from './utils';
 
 const PVE_TIMEOUT_MS = 60_000;
@@ -62,11 +61,22 @@ export async function pveFetch<T>(
 	}
 	if (!res.ok) {
 		const err = await res.text();
-		throw new Error(`PVE API Error: ${res.status} - ${err}`);
+		throw new PveApiError(res.status, err);
 	}
 
 	return res.json() as Promise<T>;
 }
+
+export class PveApiError extends Error {
+	constructor(
+		readonly status: number,
+		body: string
+	) {
+		super(`PVE API Error: ${status} - ${body}`);
+	}
+}
+
+export class PveTaskFailedError extends Error {}
 
 export class PveUnreachableError extends Error {
 	constructor(
@@ -164,12 +174,22 @@ export async function getContainerPending(ct: { node: string | null; vmid: numbe
 	}
 }
 
-export async function getNextVmid(node: string) {
-	const clusterNext: { data: number } = await pveFetch(`/cluster/nextid`, 'GET', null, node);
-	if (await db.findContainerByVmid(clusterNext.data)) {
-		throw new Error(`vmid ${clusterNext.data} from ${node} is already in use on another node`);
+// usedVmids covers other clusters and containers whose creation hasn't reached PVE yet
+export async function getNextVmid(node: string, usedVmids: Set<number>) {
+	const next = await pveFetch<{ data: number | string }>('/cluster/nextid', 'GET', null, node);
+
+	for (let vmid = Number(next.data), tries = 0; tries < 1000; vmid++, tries++) {
+		if (usedVmids.has(vmid)) continue;
+		if (tries === 0) return vmid;
+		try {
+			await pveFetch(`/cluster/nextid?vmid=${vmid}`, 'GET', null, node);
+			return vmid;
+		} catch (err) {
+			// PVE answers 400 when the vmid is taken
+			if (!(err instanceof PveApiError && err.status === 400)) throw err;
+		}
 	}
-	return clusterNext.data;
+	throw new Error(`No free vmid found for ${node}`);
 }
 
 export async function getAllClusterResources() {
@@ -313,7 +333,7 @@ export async function waitForTask(node: string | null, upid: string, timeoutMs =
 		);
 		if (status.data.status === 'stopped') {
 			if (status.data.exitstatus !== 'OK') {
-				throw new Error(`Task failed: ${status.data.exitstatus}`);
+				throw new PveTaskFailedError(`Task failed: ${status.data.exitstatus}`);
 			}
 			return status.data;
 		}

@@ -38,7 +38,7 @@ const SUPERADMIN_EMAILS = (env.SUPERADMIN_EMAILS || '')
 	.map((e) => e.trim().toLowerCase())
 	.filter(Boolean);
 
-const RESERVED_IPS = new Set([
+const RESERVED_IPS = [
 	'10.60.0.1',
 	'10.60.0.2',
 	'10.60.0.3',
@@ -47,15 +47,23 @@ const RESERVED_IPS = new Set([
 	'10.60.0.6',
 	'10.60.0.7',
 	'10.60.0.8'
-]);
+];
+
+const IP_ALLOCATION_LOCK = 0x6e657374;
+
+function ipToInt(ip: string) {
+	const parts = ip.split('.').map(Number);
+	if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) {
+		throw new Error(`Invalid IPv4 address: ${ip}`);
+	}
+	return ((parts[0]! << 24) | (parts[1]! << 16) | (parts[2]! << 8) | parts[3]!) >>> 0;
+}
 
 function parseCIDR(cidr: string) {
 	const [base, prefixStr] = cidr.split('/');
-	const prefix = parseInt(prefixStr!, 10);
-	const parts = base!.split('.').map(Number);
-	const baseInt = (parts[0]! << 24) | (parts[1]! << 16) | (parts[2]! << 8) | parts[3]!;
-	const mask = ~((1 << (32 - prefix)) - 1) >>> 0;
-	const network = (baseInt & mask) >>> 0;
+	const prefix = parseInt(prefixStr ?? '32', 10);
+	const mask = prefix === 0 ? 0 : ~((1 << (32 - prefix)) - 1) >>> 0;
+	const network = (ipToInt(base!) & mask) >>> 0;
 	const broadcast = (network | ~mask) >>> 0;
 	return { network, broadcast, prefix };
 }
@@ -64,34 +72,76 @@ function intToIP(n: number) {
 	return [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff].join('.');
 }
 
-export async function allocateIP(cidr: string, gateway: string) {
-	const { network, broadcast, prefix } = parseCIDR(cidr);
-	const startHost = network + 2;
-	const endHost = broadcast - 1;
+function reservedRanges(entries: string[]) {
+	return entries.map((entry) => {
+		if (entry.includes('-')) {
+			const [from, to] = entry.split('-');
+			return { from: ipToInt(from!.trim()), to: ipToInt(to!.trim()) };
+		}
+		const { network, broadcast } = parseCIDR(entry.trim());
+		return { from: network, to: broadcast };
+	});
+}
 
-	const usedRows = await db
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function findFreeIP(tx: Tx, ipv4: { cidr: string; gateway: string; reserved?: string[] }) {
+	const { network, broadcast } = parseCIDR(ipv4.cidr);
+	const reserved = reservedRanges([
+		...RESERVED_IPS,
+		...(ipv4.reserved ?? []),
+		ipv4.gateway || intToIP(network + 1)
+	]);
+
+	const usedRows = await tx
 		.select({ ip: containersTable.ip })
 		.from(containersTable)
 		.where(isNotNull(containersTable.ip));
-	const usedIPs = new Set(usedRows.map((r) => r.ip));
+	const usedIPs = new Set(usedRows.map((r) => r.ip!.split('/')[0]));
 
-	for (let i = startHost; i <= endHost; i++) {
-		const candidate = intToIP(i >>> 0);
-		if (RESERVED_IPS.has(candidate)) continue;
+	for (let i = network + 2; i <= broadcast - 1; i++) {
+		if (reserved.some((r) => i >= r.from && i <= r.to)) continue;
+		const candidate = intToIP(i);
+		if (usedIPs.has(candidate)) continue;
 
-		if (!usedIPs.has(candidate)) {
-			try {
-				await execAsync(`ping -c 1 -W 1 ${candidate}`);
-			} catch {
-				return {
-					ip: candidate,
-					prefix,
-					gateway: gateway || intToIP(network + 1)
-				};
-			}
+		try {
+			await execAsync(`ping -c 1 -W 1 ${candidate}`);
+		} catch {
+			return candidate;
 		}
 	}
 	throw new Error('No available IPs in CIDR range');
+}
+
+export async function createContainerWithAllocatedIP(
+	ipv4: { cidr: string; gateway: string; reserved?: string[] },
+	container: Omit<Parameters<typeof createContainer>[0], 'ip' | 'ipv6' | 'vmid'>,
+	pickVmid: (usedVmids: Set<number>) => Promise<{ vmid: number; ipv6: string | null }>
+) {
+	return db.transaction(async (tx) => {
+		await tx.execute(sql`select pg_advisory_xact_lock(${IP_ALLOCATION_LOCK})`);
+		const vmidRows = await tx
+			.select({ vmid: containersTable.vmid })
+			.from(containersTable)
+			.where(isNotNull(containersTable.vmid));
+		const { vmid, ipv6 } = await pickVmid(new Set(vmidRows.map((r) => r.vmid!)));
+		const ip = await findFreeIP(tx, ipv4);
+		const [row] = await tx
+			.insert(containersTable)
+			.values({
+				sub: container.sub,
+				user_id: container.user_id,
+				username: container.username,
+				ssh_keys: container.sshKeys,
+				vmid,
+				ip,
+				ipv6,
+				node: container.node
+			})
+			.returning();
+		if (!row) throw new Error('Failed to create database entry');
+		return { ...row, vmid, ip };
+	});
 }
 
 export function isSuperadmin(email: string) {
