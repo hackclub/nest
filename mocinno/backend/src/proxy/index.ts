@@ -10,6 +10,7 @@ import {
 import {
 	isWebSocketUpgrade,
 	proxyRequest,
+	requestScheme,
 	proxyWebSocket,
 	reloadProxy,
 	wsHandlers,
@@ -41,7 +42,8 @@ Bun.serve<WSData>({
 
 		const host = req.headers.get('host')?.split(':')[0] || '';
 
-		if (env.DISABLE_SSL || !isPublicDomain(host)) {
+		const scheme = requestScheme(req, server, 'http');
+		if (env.DISABLE_SSL || scheme === 'https' || !isPublicDomain(host)) {
 			try {
 				let target: string;
 				const appDomain = env.APP_DOMAIN;
@@ -56,12 +58,12 @@ Bun.serve<WSData>({
 
 				if (isWebSocketUpgrade(req)) {
 					return (
-						proxyWebSocket(req, target, server) ??
+						proxyWebSocket(req, target, server, scheme) ??
 						new Response('WebSocket upgrade failed', { status: 500 })
 					);
 				}
 
-				return proxyRequest(req, target);
+				return proxyRequest(req, target, scheme);
 			} catch (err) {
 				if (err instanceof Error) {
 					console.error('HTTP proxy error:', err.message);

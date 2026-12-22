@@ -1,3 +1,5 @@
+import { parseTrustedProxyIps } from './proxy/forwarded-scheme';
+
 export const isUndefinedOrEmpty = <T>(
 	value: string | undefined,
 	replace_value: T | undefined
@@ -52,6 +54,8 @@ export const ENCRYPTION_KEY = (() => {
 
 export const DISABLE_SSL =
 	isUndefinedOrEmpty(process.env.DISABLE_SSL, 'false').toLowerCase() === 'true';
+
+export const TRUSTED_PROXY_IPS = parseTrustedProxyIps(process.env.TRUSTED_PROXY_IPS ?? '');
 
 export const APP_SECURE =
 	isUndefinedOrEmpty(process.env.APP_SECURE, 'false').toLowerCase() === 'true';
