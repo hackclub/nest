@@ -37,7 +37,8 @@ export default {
 			mcp.tool({
 				name: 'domains-add',
 				title: 'Domains Add',
-				description: 'Add a domain to the associated container of the authenticated user'
+				description:
+					'Add a domain to the associated container of the authenticated user. <username>.hackclub.app and any subdomain of it are free and need no DNS setup, where <username> is the username from container-info. Other domains must first be verified with a DNS record, unless they are a subdomain of a domain already added to the container.'
 			})
 		)
 		.errors({

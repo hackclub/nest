@@ -132,7 +132,14 @@
 			</Card.Content>
 			<Card.Footer class="flex w-full flex-col items-center gap-2 md:flex-row">
 				<span>
-					You'll need to point your domain to {container?.username}.hackclub.app to use this!
+					Bring your own domain or use the free subdomains {container?.username}.hackclub.app and
+					<code class="bg-accent font-mono">
+						anything you want
+					</code>.{container?.username}.hackclub.app.
+					<br />
+					<div class="block h-2 md:hidden"></div>
+					You'll need to point your custom domain to {container?.username}.hackclub.app to use your
+					own!
 				</span>
 				<Form.Button class="w-full sm:ms-auto sm:w-auto" disabled={$submitting}>
 					{#if $submitting}<Spinner />
