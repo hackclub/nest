@@ -43,7 +43,7 @@
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "react-email": "6.11.6",
-        "ssh2": "^1.17.0",
+        "ssh2": "^2.0.0",
         "superjson": "catalog:",
         "tailwindcss": "^4.3.4",
         "zod": "catalog:",
@@ -117,6 +117,9 @@
     },
   },
   "trustedDependencies": [],
+  "patchedDependencies": {
+    "ssh2@2.0.0": "patches/ssh2@2.0.0.patch",
+  },
   "overrides": {
     "cpu-features": "npm:@empty",
     "globals": "npm:globals@17.7.0",
@@ -1397,7 +1400,7 @@
 
     "split2": ["split2@4.2.0", "", {}, "sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg=="],
 
-    "ssh2": ["ssh2@1.17.0", "", { "dependencies": { "asn1": "^0.2.6", "bcrypt-pbkdf": "^1.0.2" }, "optionalDependencies": { "cpu-features": "~0.0.10", "nan": "^2.23.0" }, "hasInstallScript": true }, "sha512-wPldCk3asibAjQ/kziWQQt1Wh3PgDFpC0XpwclzKcdT1vql6KeYxf5LIt4nlFkUeR8WuphYMKqUA56X4rjbfgQ=="],
+    "ssh2": ["ssh2@2.0.0", "", { "dependencies": { "asn1": "^0.2.6", "bcrypt-pbkdf": "^1.0.2" }, "optionalDependencies": { "cpu-features": "~0.0.10", "nan": "^2.30.0" }, "hasInstallScript": true }, "sha512-Ha+KaFFB3eUkue711s80yOd+7dBmnQQQnkXIpoStT/Fa74IfQlhUV4HLT8Xf8wXVhjYnzGDSLSzpjlIpLlVRiQ=="],
 
     "strip-bom": ["strip-bom@3.0.0", "", {}, "sha512-vavAMRXOgBVNF6nyEEmL3DBK19iRpDcoIwW+swQ+CbGiu7lju6t+JklA1MHweoWtadgt4ISVUsXLyDq34ddcwA=="],
 
