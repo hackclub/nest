@@ -3,15 +3,20 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { mode, setTheme as setThemeState } from 'mode-watcher';
 	import { themeInfo, Theme } from './themes';
-	import authClient from '#lib/auth.js';
-	import { refreshAll } from '$app/navigation';
+	import type { User } from '#lib/auth.js';
+	import { enhance } from '$app/forms';
+	import type { SubmitFunction } from './$types';
 
-	let { user }: { user: typeof authClient.$Infer.Session.user } = $props();
+	let { user, message }: { user: User; message?: string } = $props();
 
-	const setTheme = async (theme: Theme) => {
-		setThemeState(theme);
-		await authClient.updateUser({ theme });
-		await refreshAll();
+	const applyTheme: SubmitFunction = ({ formData }) => {
+		// Switch right away instead of waiting for the server
+		setThemeState(formData.get('theme') as Theme);
+
+		return async ({ result, update }) => {
+			if (result.type !== 'success') setThemeState(user.theme ?? Theme.system);
+			await update({ reset: false });
+		};
 	};
 </script>
 
@@ -20,7 +25,9 @@
 	<button
 		class="block rounded-xl border border-border bg-muted p-4 text-left transition-colors outline-none data-active:border-primary data-active:bg-primary/10"
 		data-active={theme === user.theme}
-		onclick={() => setTheme(theme)}
+		type="submit"
+		name="theme"
+		value={theme}
 	>
 		<div class="flex flex-col items-start justify-between gap-3">
 			<p class="text-sm font-semibold">{info.name}</p>
@@ -39,15 +46,15 @@
 				<span class="text-[11px] font-semibold">lp0 on fire</span>
 			</div>
 			<div class="mt-2 grid grid-cols-3 items-center gap-2">
-				<Button size="sm" disabled class="text-[9px] font-semibold" variant="secondary" href="#"
-					>Stop Container</Button
-				>
-				<Button size="sm" disabled class="text-[8px] font-semibold" href="#"
-					>Restart Container</Button
-				>
-				<Button size="sm" disabled variant="destructive" class="text-[8px] font-semibold" href="#"
-					>Delete Container</Button
-				>
+				<Button size="sm" disabled class="text-[9px] font-semibold" variant="secondary" href="#">
+					Stop Container
+				</Button>
+				<Button size="sm" disabled class="text-[8px] font-semibold" href="#">
+					Restart Container
+				</Button>
+				<Button size="sm" disabled variant="destructive" class="text-[8px] font-semibold" href="#">
+					Delete Container
+				</Button>
 			</div>
 		</div>
 	</button>
@@ -57,9 +64,12 @@
 	<h2 class="text-2xl font-bold tracking-tight">Themes (and maybe settings in the future)</h2>
 	<p class="mt-1 text-muted-foreground">Get yourself some badly implemented themes.</p>
 	<Separator class="my-4" />
-	<div class="grid grid-cols-2 gap-4 md:grid-cols-3">
+	{#if message}
+		<p class="text-sm text-destructive">{message}</p>
+	{/if}
+	<form method="POST" use:enhance={applyTheme} class="grid grid-cols-2 gap-4 md:grid-cols-3">
 		{#each Object.values(Theme) as theme (theme)}
 			{@render themeSnippet(theme)}
 		{/each}
-	</div>
+	</form>
 </div>

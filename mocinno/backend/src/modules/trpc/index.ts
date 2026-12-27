@@ -9,6 +9,8 @@ interface TRPCContext {
 	session: typeof auth.$Infer.Session.session | null;
 	user: typeof auth.$Infer.Session.user | null;
 	headers: Headers;
+	resHeaders: Headers;
+	url: string;
 }
 
 /**

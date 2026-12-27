@@ -8,9 +8,8 @@
 	import Server from '@lucide/svelte/icons/server';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import authClient from '#lib/auth.js';
+	import { signInHref } from '#lib/auth.js';
 	import type { Component } from 'svelte';
-	import { goto } from '$app/navigation';
 
 	interface NavItem {
 		href: string;
@@ -47,8 +46,6 @@
 			text: 'Status'
 		}
 	];
-
-	let { user }: { user: typeof authClient.$Infer.Session.user | null } = $props();
 </script>
 
 <nav
@@ -69,9 +66,9 @@
 				href={/* eslint-disable-line */ item.href}
 				class="group flex items-center text-xl font-light transition-colors hover:text-primary 2xl:text-2xl"
 			>
-				<span class="mr-2 transition-transform group-hover:scale-110"
-					><item.icon class={item.class} /></span
-				>
+				<span class="mr-2 transition-transform group-hover:scale-110">
+					<item.icon class={item.class} />
+				</span>
 				<span class="border-b-2 border-transparent group-hover:border-primary">
 					{item.text}
 				</span>
@@ -85,44 +82,42 @@
 		<div
 			class={`${isOpen ? 'absolute' : 'hidden'} right-0 z-40 mt-10 h-screen w-screen gap-y-10 border-t-2 border-violet-950 p-5 backdrop-blur-3xl backdrop-brightness-50`}
 		>
-			<button onclick={() => (isOpen = false)}>
-				{#each navItems as item (item.href)}
-					<a
-						href={/* eslint-disable-line */ item.href}
-						class="group ml-5 flex items-center py-5 text-xl font-light transition-colors hover:text-primary"
-					>
-						<span class="mr-2 transition-transform group-hover:scale-110"
-							><item.icon class={item.class} /></span
-						>
-						<span class="border-b-2 border-transparent group-hover:border-primary">
-							{item.text}
-						</span>
-					</a>
-				{/each}
-			</button>
+			{#each navItems as item (item.href)}
+				<a
+					href={/* eslint-disable-line */ item.href}
+					onclick={() => (isOpen = false)}
+					class="group ml-5 flex items-center py-5 text-xl font-light transition-colors hover:text-primary"
+				>
+					<span class="mr-2 transition-transform group-hover:scale-110">
+						<item.icon class={item.class} />
+					</span>
+					<span class="border-b-2 border-transparent group-hover:border-primary">
+						{item.text}
+					</span>
+				</a>
+			{/each}
+			<a
+				href={/* eslint-disable-line */ signInHref(page.url.searchParams.get('invite'))}
+				data-sveltekit-reload
+				class="group ml-5 flex items-center py-5 text-xl font-light transition-colors hover:text-primary"
+			>
+				<span class="mr-2 transition-transform group-hover:scale-110">
+					<Terminal class="text-2xl md:mr-2" />
+				</span>
+				<span class="border-b-2 border-transparent group-hover:border-primary">Dashboard</span>
+			</a>
 		</div>
 	</div>
 
 	<div
 		class="absolute right-8 hidden animate-fadeInDown items-center justify-end gap-x-4 py-4 opacity-0 lg:flex lg:py-8"
 	>
-		<button
-			onclick={() => {
-				if (user && !page.url.searchParams.get('invite')) {
-					goto(resolve('dashboard'));
-				} else {
-					authClient.signIn.social({
-						provider: 'hackclub',
-						callbackURL: '/dashboard',
-						additionalData: {
-							invite_code: page.url.searchParams.get('invite')
-						}
-					});
-				}
-			}}
+		<a
+			href={/* eslint-disable-line */ signInHref(page.url.searchParams.get('invite'))}
+			data-sveltekit-reload
 			class="group flex cursor-pointer items-center gap-x-2 rounded-lg border-2 border-primary px-4 py-2 font-dm-mono text-sm font-medium transition-all duration-200 hover:scale-105 active:scale-95 tabletx:text-base 2xl:text-xl"
 		>
 			<Terminal /><span>Dashboard</span>
-		</button>
+		</a>
 	</div>
 </nav>

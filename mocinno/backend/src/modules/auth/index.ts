@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth/minimal';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
-import { bearer, genericOAuth, jwt } from 'better-auth/plugins';
+import { genericOAuth, jwt } from 'better-auth/plugins';
 import { cimd } from '@better-auth/cimd';
 import { oauthProvider, type OAuthOptions, type Scope } from '@better-auth/oauth-provider';
 import { apiKey } from '@better-auth/api-key';
@@ -111,7 +111,6 @@ export const auth = betterAuth({
 		}
 	},
 	plugins: [
-		bearer(),
 		apiKey(),
 		genericOAuth({
 			config: [

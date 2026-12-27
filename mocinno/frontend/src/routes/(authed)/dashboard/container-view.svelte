@@ -8,7 +8,7 @@
 	import type { RouterOutput } from '#lib/trpc.js';
 	import trpc from '#lib/trpc.js';
 	import { getUserContext } from '#lib/user.js';
-	import authClient from '#lib/auth.js';
+	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { refreshAll } from '$app/navigation';
 	import { getFlash } from 'sveltekit-flash-message';
@@ -48,17 +48,6 @@
 	let deleteConfirmOpen = $state(false);
 
 	const session = getUserContext();
-
-	const requestSudo = async () => {
-		authClient.signIn.social({
-			provider: 'hackclub',
-			errorCallbackURL: '/dashboard',
-			callbackURL: '/dashboard',
-			additionalData: {
-				sudo: true
-			}
-		});
-	};
 
 	const deleteContainer = async () => {
 		buttonState.delete = true;
@@ -214,21 +203,28 @@
 				{#if session().session.sudo && !containerQuery.data?.suspended}
 					<Button size="lg" class="cursor-pointer" onclick={() => exitSudo()}>Exit sudo</Button>
 				{/if}
-				<Button
-					size="lg"
-					variant="destructive"
-					class="cursor-pointer"
-					disabled={buttonState.delete || containerQuery.data?.suspended}
-					onclick={() => {
-						if (session().session.sudo) {
-							deleteConfirmOpen = true;
-						} else {
-							requestSudo();
-						}
-					}}
-				>
-					{#if buttonState.delete}<Spinner />{/if}Delete Container
-				</Button>
+				{#if session().session.sudo}
+					<Button
+						size="lg"
+						variant="destructive"
+						class="cursor-pointer"
+						disabled={buttonState.delete || containerQuery.data?.suspended}
+						onclick={() => (deleteConfirmOpen = true)}
+					>
+						{#if buttonState.delete}<Spinner />{/if}Delete Container
+					</Button>
+				{:else}
+					<Button
+						href="{resolve('/auth/login')}?sudo=true"
+						data-sveltekit-reload
+						size="lg"
+						variant="destructive"
+						class="cursor-pointer"
+						disabled={buttonState.delete || containerQuery.data?.suspended}
+					>
+						{#if buttonState.delete}<Spinner />{/if}Delete Container
+					</Button>
+				{/if}
 			</div>
 		{:else}
 			<Alert.Root

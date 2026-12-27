@@ -3,21 +3,17 @@
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import type { RouterOutput } from '#lib/trpc.js';
 	import ButtonLink from '#lib/components/button-link.svelte';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import authClient from '#lib/auth.js';
-	import { goto } from '$app/navigation';
+	import { signInHref } from '#lib/auth.js';
 	import type { Project } from '../../routes/(overview)/data.remote';
 	import ProjectCard from './projectCard.svelte';
 
 	let {
 		stats,
-		projects,
-		user
+		projects
 	}: {
 		stats: RouterOutput['public']['getStats'] | null;
 		projects: Project[];
-		user: typeof authClient.$Infer.Session.user | null;
 	} = $props();
 </script>
 
@@ -46,19 +42,8 @@
 	{/if}
 	<div class="mt-8 flex flex-col items-center gap-4 sm:flex-row">
 		<ButtonLink
-			onclick={() => {
-				if (user && !page.url.searchParams.get('invite')) {
-					goto(resolve('dashboard'));
-				} else {
-					authClient.signIn.social({
-						provider: 'hackclub',
-						callbackURL: '/dashboard',
-						additionalData: {
-							invite_code: page.url.searchParams.get('invite')
-						}
-					});
-				}
-			}}
+			href={signInHref(page.url.searchParams.get('invite'))}
+			data-sveltekit-reload
 			class="cursor-pointer bg-primary text-primary-foreground"
 		>
 			Start your project <CodeXml class="ml-2" />

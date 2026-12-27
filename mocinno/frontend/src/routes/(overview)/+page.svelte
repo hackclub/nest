@@ -5,10 +5,8 @@
 	import Book from '@lucide/svelte/icons/book';
 	import ButtonLink from '#lib/components/button-link.svelte';
 	import { page } from '$app/state';
-	import authClient from '#lib/auth.js';
+	import { signInHref } from '#lib/auth.js';
 	import { type SystemInfo, getSystemInfo, getProjects } from './data.remote';
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import Info from '#lib/components/info.svelte';
 	import Showcase from '#lib/components/showcase.svelte';
 
@@ -140,19 +138,8 @@
 				class="flex justify-start gap-x-5 lg:max-tabletxx:w-full lg:max-tabletxx:flex-col lg:max-tabletxx:space-y-3"
 			>
 				<ButtonLink
-					onclick={() => {
-						if (data.user && !page.url.searchParams.get('invite')) {
-							goto(resolve('dashboard'));
-						} else {
-							authClient.signIn.social({
-								provider: 'hackclub',
-								callbackURL: '/dashboard',
-								additionalData: {
-									invite_code: page.url.searchParams.get('invite')
-								}
-							});
-						}
-					}}
+					href={signInHref(page.url.searchParams.get('invite'))}
+					data-sveltekit-reload
 					class="cursor-pointer bg-primary/90 px-2 text-sm text-primary-foreground hover:bg-primary"
 				>
 					<CodeXml class="text-xl" />
@@ -223,5 +210,5 @@
 		</div>
 	</section>
 	<Info stats={data.stats} />
-	<Showcase stats={data.stats} user={data.user} projects={await getProjects(true)} />
+	<Showcase stats={data.stats} projects={await getProjects(true)} />
 </div>

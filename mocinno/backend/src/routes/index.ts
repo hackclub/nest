@@ -39,11 +39,19 @@ app.use(
 	trpcServer({
 		endpoint: '/api/trpc',
 		router: appRouter,
-		createContext: (opts, c) => ({
-			session: c.get('sessionNew'),
-			user: c.get('user'),
-			headers: c.req.raw.headers
-		})
+		createContext: ({ resHeaders }, c) => {
+			for (const cookie of c.get('sessionCookies') ?? []) {
+				resHeaders.append('set-cookie', cookie);
+			}
+
+			return {
+				session: c.get('sessionNew'),
+				user: c.get('user'),
+				headers: c.req.raw.headers,
+				resHeaders,
+				url: c.req.url
+			};
+		}
 	})
 );
 
