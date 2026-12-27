@@ -2,6 +2,7 @@ import { router } from '@/modules/trpc';
 import { authedProcedure } from '@/modules/trpc';
 import * as dbHelpers from '@/db-helpers';
 
+import authRouter from './auth';
 import userRouter from './user';
 import adminRouter from './admin';
 import applicationRouter from './application';
@@ -20,6 +21,7 @@ export const appRouter = router({
 	isSuperadmin: authedProcedure.query(async ({ ctx }) => {
 		return dbHelpers.isSuperadmin(ctx.user.email);
 	}),
+	auth: authRouter,
 	user: userRouter,
 	admin: adminRouter,
 	application: applicationRouter,

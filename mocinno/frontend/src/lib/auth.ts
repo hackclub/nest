@@ -1,10 +1,10 @@
-import { createAuthClient } from 'better-auth/svelte';
-import { oauthProviderClient } from '@better-auth/oauth-provider/client';
-import { inferAdditionalFields } from 'better-auth/client/plugins';
-import type { Auth } from '@mocinno/backend/auth';
+import { resolve } from '$app/paths';
+import type { RouterOutput } from './trpc';
 
-const authClient = createAuthClient({
-	plugins: [oauthProviderClient(), inferAdditionalFields<Auth>()]
-});
+export type AuthSession = NonNullable<RouterOutput['auth']['getSession']>;
+export type Session = AuthSession['session'];
+export type User = AuthSession['user'];
 
-export default authClient;
+// Signed in users get sent to the dashboard, unless they're redeeming an invite
+export const signInHref = (invite: string | null) =>
+	resolve('/auth/login') + (invite ? `?invite=${encodeURIComponent(invite)}` : '');

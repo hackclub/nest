@@ -6,6 +6,8 @@ import type { auth } from '@/modules/auth';
 export type userVariables = {
 	user: typeof auth.$Infer.Session.user | null;
 	sessionNew: typeof auth.$Infer.Session.session | null;
+	// Set-Cookie headers from resolving the session, e.g. when its expiry got extended
+	sessionCookies: string[];
 };
 
 export const localOnly = ipRestriction(
@@ -46,7 +48,11 @@ export const authMiddleware = createMiddleware<{
 }>(async (c, next) => {
 	try {
 		const { auth } = await import('@/modules/auth');
-		const session = await auth.api.getSession({ headers: c.req.raw.headers });
+		const { response: session, headers } = await auth.api.getSession({
+			headers: c.req.raw.headers,
+			returnHeaders: true
+		});
+		c.set('sessionCookies', headers.getSetCookie());
 		if (!session) {
 			c.set('user', null);
 			c.set('sessionNew', null);

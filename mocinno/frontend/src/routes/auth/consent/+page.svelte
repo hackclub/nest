@@ -1,10 +1,9 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import authClient from '#lib/auth.js';
 	import Head from '#lib/components/head.svelte';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 </script>
 
 {#snippet clientLabel()}
@@ -21,12 +20,14 @@
 	<p class="text-sm text-balance text-muted-foreground">
 		Authorize {@render clientLabel()} to access your account?
 	</p>
-	<span class="flex flex-row gap-2 pt-6">
-		<Button onclick={async () => await authClient.oauth2.consent({ accept: false })}>Deny</Button>
-		<Button onclick={async () => await authClient.oauth2.consent({ accept: true })}>
-			Authorize
-		</Button>
-	</span>
+	{#if form?.message}
+		<p class="pt-6 text-sm text-destructive">{form.message}</p>
+	{/if}
+	<!-- Posts to the current url, the action needs its signed query -->
+	<form method="POST" class="flex flex-row gap-2 pt-6">
+		<Button type="submit" name="accept" value="false">Deny</Button>
+		<Button type="submit" name="accept" value="true">Authorize</Button>
+	</form>
 </div>
 
 <div class="flex flex-col items-center gap-6 text-center"></div>
