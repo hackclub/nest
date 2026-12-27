@@ -9,6 +9,7 @@ import { syncAllContainerNetworks } from '@/network';
 import { scheduleSatelliteSync } from '@/satellite-sync';
 import { serverClient } from '@/modules/auth/client';
 import { appOriginForRequest, auth } from '@/modules/auth';
+import { mcpPerms, perms } from '@/modules/auth/permissions';
 import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
 import { DPOP_SIGNING_ALGORITHMS } from 'better-auth/oauth2';
 
@@ -30,6 +31,20 @@ if (env.NEST_ROLE === 'main') {
 			await serverClient.getProtectedResourceMetadata({
 				resource: `${origin}/api/mcp`,
 				authorization_servers: [`${origin}/api/auth`],
+				scopes_supported: mcpPerms,
+				bearer_methods_supported: ['header'],
+				dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS]
+			})
+		);
+	});
+	app.get('/.well-known/oauth-protected-resource/api/public', async (c) => {
+		const origin = appOriginForRequest(c.req.raw);
+		if (!origin) return c.notFound();
+		return c.json(
+			await serverClient.getProtectedResourceMetadata({
+				resource: `${origin}/api/public`,
+				authorization_servers: [`${origin}/api/auth`],
+				scopes_supported: [...perms.options],
 				bearer_methods_supported: ['header'],
 				dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS]
 			})

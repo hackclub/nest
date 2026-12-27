@@ -20,6 +20,8 @@ import {
 } from '@/env';
 import { isContainerSuspended } from '@/pve-utils'; // if you need to regenerate auth schema you'll have to comment this out - Laura
 import { additionalUserFields } from './profile-policy';
+import { perms } from './permissions';
+import { noMcpRefreshTokens } from './mcp-refresh-tokens';
 import { recordWebVisit } from '@/web-activity';
 
 // better-auth 1.7 moved generic oauth callbacks to /callback/:id, keep the
@@ -62,7 +64,7 @@ export const appOrigins: string[] = appHosts.flatMap((host) => {
 	}
 });
 
-export function appOriginForRequest(req: Request): string | null {
+export function appOriginForRequest(req: Pick<Request, 'headers' | 'url'>): string | null {
 	const host = req.headers.get('host') ?? new URL(req.url).host;
 	try {
 		const origin = new URL(`${appProtocol}://${host}`).origin;
@@ -75,9 +77,16 @@ export function appOriginForRequest(req: Request): string | null {
 export const oauthOptions: OAuthOptions<Scope[]> = {
 	loginPage: '/auth/login',
 	consentPage: '/auth/consent',
-	resources: appOrigins.map((origin) => `${origin}/api/mcp`),
+	resources: [
+		...appOrigins.map((origin) => `${origin}/api/mcp`),
+		...appOrigins.map((origin) => `${origin}/api/public`)
+	],
 	clientRegistrationDefaultResources: appOrigins.map((origin) => `${origin}/api/mcp`),
-	scopes: ['openid', 'profile', 'email', 'offline_access'],
+	clientRegistrationAllowedResources: [
+		...appOrigins.map((origin) => `${origin}/api/mcp`),
+		...appOrigins.map((origin) => `${origin}/api/public`)
+	],
+	scopes: ['openid', 'profile', 'email', 'offline_access', ...perms.options],
 	allowPublicClientPrelogin: true
 };
 
@@ -111,7 +120,12 @@ export const auth = betterAuth({
 		}
 	},
 	plugins: [
-		apiKey(),
+		apiKey({
+			defaultPrefix: 'nest',
+			keyExpiration: {
+				defaultExpiresIn: 604800 // 7 days in seconds
+			}
+		}),
 		genericOAuth({
 			config: [
 				{
@@ -131,6 +145,7 @@ export const auth = betterAuth({
 		}),
 		jwt({ disableSettingJwtHeader: true }),
 		oauthProvider(oauthOptions),
+		noMcpRefreshTokens(oauthOptions.scopes!),
 		cimd({
 			fetchClientMetadataResource,
 			metadataProfile: 'mcp-2026-07-28'

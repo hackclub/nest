@@ -3,11 +3,26 @@ import * as env from '@/env';
 import router from '@/routes/orpc';
 import { OpenAPIGenerator } from '@orpc/openapi';
 import { OpenAPIHandler } from '@orpc/openapi/fetch';
-import { CORSHandlerPlugin } from '@orpc/server/plugins';
+import { onError, ORPCError } from '@orpc/server';
+import {
+	CORSHandlerPlugin,
+	RequestHeadersHandlerPlugin,
+	ResponseHeadersHandlerPlugin
+} from '@orpc/server/plugins';
 import { ZodToJsonSchemaConverter } from '@orpc/zod';
 
 const openAPIHandler = new OpenAPIHandler(router, {
-	plugins: [new CORSHandlerPlugin()]
+	plugins: [
+		new RequestHeadersHandlerPlugin(),
+		new ResponseHeadersHandlerPlugin(),
+		new CORSHandlerPlugin()
+	],
+	clientInterceptors: [
+		// Unexpected errors reach the client as a plain 500, so log them here
+		onError((error) => {
+			if (!(error instanceof ORPCError)) console.error('Error in public api:', error);
+		})
+	]
 });
 
 const openAPIGenerator = new OpenAPIGenerator({
@@ -19,11 +34,7 @@ const app = route.createApp();
 app.use('/*', async (c, next) => {
 	const { matched, response } = await openAPIHandler.handle(c.req.raw, {
 		prefix: '/api/public',
-		context: {
-			session: c.get('sessionNew'),
-			user: c.get('user'),
-			headers: c.req.raw.headers
-		} // Provide initial context if needed, can be an async function
+		context: { request: c.req.raw }
 	});
 
 	if (matched) {
@@ -49,6 +60,11 @@ app.get('/spec.json', async (c) => {
 							type: 'apiKey',
 							in: 'header',
 							name: 'x-api-key'
+						},
+						oauth: {
+							type: 'http',
+							scheme: 'bearer',
+							bearerFormat: 'JWT'
 						}
 					}
 				}
