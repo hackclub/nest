@@ -1,9 +1,10 @@
 import { createMcpHonoApp } from '@modelcontextprotocol/hono';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { appOriginForRequest, appOrigins, auth } from '@/modules/auth';
-import { db } from '@/db';
-import * as dbHelpers from '@/db-helpers';
-import { z } from 'zod';
+import type { Principal } from '@/modules/orpc';
+import router from '@/routes/orpc';
+import { getMcpToolMeta, McpRegistrar } from '@orpc/mcp';
+import { onError, ORPCError } from '@orpc/server';
 import type { Context } from 'hono';
 import {
 	createDpopReplayStore,
@@ -15,20 +16,6 @@ import {
 import type { JWTPayload } from 'better-auth';
 import { createResourceServerChallenge } from '@better-auth/oauth-provider';
 import type { HeadersInit } from 'bun';
-import {
-	getContainerBackups,
-	getContainerIP,
-	getContainerStatus,
-	isContainerSuspended,
-	getSuspensionMessage,
-	pveFetch,
-	waitForTask
-} from '@/pve-utils';
-import type { NodeLXCStatusReboot, NodeLXCStatusStart, NodeLXCStatusStop } from '@/types/pve';
-import { checkDNSVerification, isWhitelisted } from '@/utils';
-import { scheduleSatelliteSync } from '@/satellite-sync';
-
-const domainString = z.stringFormat('domain', z.regexes.domain);
 
 function toChallengeResponse(
 	error: unknown,
@@ -49,477 +36,25 @@ function toChallengeResponse(
 	);
 }
 
-const handler = createMcpHandler(() => {
+const registrar = new McpRegistrar(router, {
+	// The router is shared with the public api, only procedures that opt in become tools
+	filter: (procedure) => getMcpToolMeta(procedure) !== undefined,
+	clientInterceptors: [
+		// Unexpected errors reach the client without their message, so log them here
+		onError((error) => {
+			if (!(error instanceof ORPCError)) console.error('Error in mcp tool:', error);
+		})
+	]
+});
+
+const handler = createMcpHandler(async () => {
 	const server = new McpServer({
 		name: 'nest',
 		version: '1.0.0'
 	});
-	server.registerTool(
-		'container-info',
-		{
-			title: 'Container Info',
-			description: 'Get container information for the authenticated user'
-		},
-		async (ctx) => {
-			const user = (ctx.http!.authInfo as
-				| {
-						extra: Record<string, unknown> & { user: typeof auth.$Infer.Session.user };
-				  }
-				| undefined)!.extra.user!;
-
-			const container = await db.query.containersTable.findFirst({
-				where: { user_id: user.id }
-			});
-
-			if (!container) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'No container found for the user.'
-						}
-					]
-				};
-			}
-
-			const status = await getContainerStatus(container);
-
-			const suspended = await isContainerSuspended(container);
-
-			return {
-				content: [
-					{
-						type: 'text',
-						text: JSON.stringify({ ...container, status, suspended })
-					}
-				]
-			};
-		}
-	);
-	server.registerTool(
-		'domains-info',
-		{
-			title: 'Domains Info',
-			description: 'Get domains for the associated container of the authenticated user'
-		},
-		async (ctx) => {
-			const user = (ctx.http!.authInfo as
-				| {
-						extra: Record<string, unknown> & { user: typeof auth.$Infer.Session.user };
-				  }
-				| undefined)!.extra.user!;
-
-			const container = await db.query.containersTable.findFirst({
-				where: { user_id: user.id },
-				with: {
-					domains: true
-				}
-			});
-
-			if (!container) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'No container found for the user.'
-						}
-					]
-				};
-			}
-
-			return {
-				content: [
-					{
-						type: 'text',
-						text: JSON.stringify(container.domains)
-					}
-				]
-			};
-		}
-	);
-	server.registerTool(
-		'backup-info',
-		{
-			title: 'Backup Info',
-			description: 'Get backup information for the associated container of the authenticated user'
-		},
-		async (ctx) => {
-			const user = (ctx.http!.authInfo as
-				| {
-						extra: Record<string, unknown> & { user: typeof auth.$Infer.Session.user };
-				  }
-				| undefined)!.extra.user!;
-
-			const container = await db.query.containersTable.findFirst({
-				where: { user_id: user.id }
-			});
-
-			if (!container) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'No container found for the user.'
-						}
-					]
-				};
-			}
-
-			return {
-				content: [
-					{
-						type: 'text',
-						text: JSON.stringify(await getContainerBackups(container))
-					}
-				]
-			};
-		}
-	);
-	server.registerTool(
-		'container-start',
-		{
-			title: 'Container Start',
-			description: 'Start the container for the authenticated user'
-		},
-		async (ctx) => {
-			const user = (ctx.http!.authInfo as
-				| {
-						extra: Record<string, unknown> & { user: typeof auth.$Infer.Session.user };
-				  }
-				| undefined)!.extra.user!;
-
-			const container = await db.query.containersTable.findFirst({
-				where: { user_id: user.id }
-			});
-
-			if (!container) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'No container found for the user.'
-						}
-					]
-				};
-			}
-
-			const suspension = await getSuspensionMessage(container);
-			if (suspension) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: suspension
-						}
-					]
-				};
-			}
-
-			const result = await pveFetch<{ data: NodeLXCStatusStart }>(
-				`/nodes/${container.node}/lxc/${container.vmid}/status/start`,
-				'POST'
-			);
-			await waitForTask(container.node, result.data);
-
-			return {
-				content: [
-					{
-						type: 'text',
-						text: 'Container started'
-					}
-				]
-			};
-		}
-	);
-	server.registerTool(
-		'container-stop',
-		{
-			title: 'Container Stop',
-			description: 'Stop the container for the authenticated user'
-		},
-		async (ctx) => {
-			const user = (ctx.http!.authInfo as
-				| {
-						extra: Record<string, unknown> & { user: typeof auth.$Infer.Session.user };
-				  }
-				| undefined)!.extra.user!;
-
-			const container = await db.query.containersTable.findFirst({
-				where: { user_id: user.id }
-			});
-
-			if (!container) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'No container found for the user.'
-						}
-					]
-				};
-			}
-
-			const suspension = await getSuspensionMessage(container);
-			if (suspension) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: suspension
-						}
-					]
-				};
-			}
-
-			const result = await pveFetch<{ data: NodeLXCStatusStop }>(
-				`/nodes/${container.node}/lxc/${container.vmid}/status/stop`,
-				'POST'
-			);
-			await waitForTask(container.node, result.data);
-
-			return {
-				content: [
-					{
-						type: 'text',
-						text: 'Container stopped'
-					}
-				]
-			};
-		}
-	);
-	server.registerTool(
-		'container-reboot',
-		{
-			title: 'Container Reboot',
-			description: 'Reboot the container for the authenticated user'
-		},
-		async (ctx) => {
-			const user = (ctx.http!.authInfo as
-				| {
-						extra: Record<string, unknown> & { user: typeof auth.$Infer.Session.user };
-				  }
-				| undefined)!.extra.user!;
-
-			const container = await db.query.containersTable.findFirst({
-				where: { user_id: user.id }
-			});
-
-			if (!container) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'No container found for the user.'
-						}
-					]
-				};
-			}
-
-			const suspension = await getSuspensionMessage(container);
-			if (suspension) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: suspension
-						}
-					]
-				};
-			}
-
-			const result = await pveFetch<{ data: NodeLXCStatusReboot }>(
-				`/nodes/${container.node}/lxc/${container.vmid}/status/reboot`,
-				'POST'
-			);
-			await waitForTask(container.node, result.data);
-
-			return {
-				content: [
-					{
-						type: 'text',
-						text: 'Container rebooted'
-					}
-				]
-			};
-		}
-	);
-	server.registerTool(
-		'domains-add',
-		{
-			title: 'Domains Add',
-			description: 'Add a domain to the associated container of the authenticated user',
-			inputSchema: z.object({
-				domain: domainString.trim().toLowerCase(),
-				proxy: z.uint32().max(65535).optional().default(80)
-			})
-		},
-		async ({ domain, proxy }, ctx) => {
-			const user = (ctx.http!.authInfo as
-				| {
-						extra: Record<string, unknown> & { user: typeof auth.$Infer.Session.user };
-				  }
-				| undefined)!.extra.user!;
-
-			const container = await db.query.containersTable.findFirst({
-				where: { user_id: user.id }
-			});
-
-			if (!container) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'No container found for the user.'
-						}
-					]
-				};
-			}
-
-			const suspension = await getSuspensionMessage(container);
-			if (suspension) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: suspension
-						}
-					]
-				};
-			}
-
-			if (await dbHelpers.domainExists(domain)) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'Domain already exists.'
-						}
-					]
-				};
-			}
-
-			const ip = await getContainerIP(container, container.ip);
-
-			if (!ip) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'Could not get container IP'
-						}
-					]
-				};
-			}
-
-			const whitelisted = isWhitelisted(domain, container.username);
-
-			if (!whitelisted) {
-				const userDomains = await dbHelpers.getDomainsForUser(container.id);
-				const isSubOfOwned = userDomains.some((d) => domain.endsWith('.' + d.domain));
-
-				if (!isSubOfOwned) {
-					const verified = await checkDNSVerification(domain, container.username);
-					if (!verified) {
-						return {
-							content: [
-								{
-									type: 'text',
-									text: `Domain not verified. Either add a TXT record "${domain}" → "domain-verification=${container.username}" or set a CNAME to "${container.username}.hackclub.app". Then try again.`
-								}
-							]
-						};
-					}
-				}
-			}
-
-			await dbHelpers.addDomain({
-				containerId: container.id,
-				domain: domain,
-				proxy: proxy
-			});
-			scheduleSatelliteSync();
-
-			return {
-				content: [
-					{
-						type: 'text',
-						text: `Domain added: ${domain}, proxy: ${proxy}`
-					}
-				]
-			};
-		}
-	);
-	server.registerTool(
-		'domains-remove',
-		{
-			title: 'Domains Remove',
-			description: 'Remove a domain from the associated container of the authenticated user',
-			inputSchema: z.object({
-				domain: domainString.trim().toLowerCase()
-			})
-		},
-		async ({ domain }, ctx) => {
-			const user = (ctx.http!.authInfo as
-				| {
-						extra: Record<string, unknown> & { user: typeof auth.$Infer.Session.user };
-				  }
-				| undefined)!.extra.user!;
-
-			const container = await db.query.containersTable.findFirst({
-				where: { user_id: user.id },
-				with: {
-					domains: true
-				}
-			});
-
-			if (!container) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'No container found for the user.'
-						}
-					]
-				};
-			}
-
-			const suspension = await getSuspensionMessage(container);
-			if (suspension) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: suspension
-						}
-					]
-				};
-			}
-
-			if (!container.domains.some((d) => d.domain === domain)) {
-				return {
-					content: [
-						{
-							type: 'text',
-							text: 'Domain not found for this container.'
-						}
-					]
-				};
-			}
-
-			await dbHelpers.removeDomain(container.id, domain);
-			scheduleSatelliteSync();
-
-			return {
-				content: [
-					{
-						type: 'text',
-						text: `Domain removed: ${domain}`
-					}
-				]
-			};
-		}
-	);
-
+	await registrar.register(server, {
+		context: (ctx) => ({ principal: ctx.http!.authInfo!.extra!.principal as Principal })
+	});
 	return server;
 });
 
@@ -578,15 +113,22 @@ app.all('/', async (c: Context) => {
 			return toChallengeResponse(new Error('User not found'), resource);
 		}
 
+		const scopes = (accessTokenClaims.scope as string).split(' ');
+		const principal: Principal = {
+			user,
+			perms: new Set(scopes),
+			credential: { type: 'oauth', clientId: accessTokenClaims.azp as string }
+		};
+
 		try {
 			return await handler.fetch(c.req.raw, {
 				parsedBody: c.get('parsedBody'),
 				authInfo: {
 					token: accessTokenClaims.jti!,
 					clientId: accessTokenClaims.client_id as string,
-					scopes: (accessTokenClaims.scope as string).split(' '),
+					scopes,
 					extra: {
-						user
+						principal
 					}
 				}
 			});

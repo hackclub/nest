@@ -3,6 +3,7 @@ import { fail, redirect as kitRedirect } from '@sveltejs/kit';
 import { redirect } from 'sveltekit-flash-message/server';
 import { TRPCClientError } from '@trpc/client';
 import trpc from '#lib/server/trpc.js';
+import { describeScopes } from '#lib/oauth-scopes.js';
 
 export const load = (async ({ url, cookies }) => {
 	const oauthClient = await trpc.auth.oauthClient
@@ -49,7 +50,9 @@ export const load = (async ({ url, cookies }) => {
 
 	return {
 		oauthClient,
-		redirectHost: redirectHost ?? undefined
+		redirectHost: redirectHost ?? undefined,
+		// better-auth rejects the query if its signature doesn't match, so these can be trusted
+		scopes: describeScopes(url.searchParams.get('scope'))
 	};
 }) satisfies PageServerLoad;
 

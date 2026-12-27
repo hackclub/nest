@@ -5,8 +5,7 @@
 	"printWidth": 100,
 	"plugins": [
 		"prettier-plugin-svelte",
-		"prettier-plugin-tailwindcss",
-		"@shopify/prettier-plugin-liquid"
+		"prettier-plugin-tailwindcss"
 	],
 	"overrides": [
 		{
