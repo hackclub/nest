@@ -16,8 +16,13 @@ import {
 	getBackupAttrs,
 	getContainerPending
 } from '@/pve-utils';
-import { utils as sshutils } from 'ssh2';
-import { BASTION_PROXY_PUB_KEY } from '@/files';
+import {
+	addSshKey,
+	isSshPublicKey,
+	removeSshKey,
+	sshKeyFingerprint,
+	SshKeyError
+} from '@/ssh-keys';
 
 import type {
 	Backup,
@@ -555,7 +560,7 @@ const userRouter = router({
 			return { success: true, message: `${row.name} removed` };
 		}),
 	addKey: authedProcedure
-		.input(z.object({ key: z.string().min(1) }))
+		.input(z.object({ key: z.string().trim().min(1).max(16384) }))
 		.mutation(async ({ ctx, input }) => {
 			const container = await db.query.containersTable.findFirst({
 				where: {
@@ -585,71 +590,20 @@ const userRouter = router({
 				};
 			}
 
+			if (!isSshPublicKey(input.key)) {
+				return {
+					success: false,
+					message: 'Must be a valid SSH public key, on a single line'
+				};
+			}
+
 			try {
-				const parsed = sshutils.parseKey(input.key);
-
-				if (parsed instanceof Error) {
-					return {
-						success: false,
-						message: 'Invalid SSH public key format.'
-					};
-				}
+				const keys = await addSshKey(container, input.key);
+				return { success: true, message: 'Key added', keys };
 			} catch (e) {
-				if (e instanceof Error) {
-					console.error('SSH key parsing error:', e.message);
-				} else {
-					console.error('Unexpected error during SSH key parsing:', e);
-				}
-
-				return {
-					success: false,
-					message: 'Invalid SSH public key format.'
-				};
+				if (e instanceof SshKeyError) return { success: false, message: e.message };
+				throw e;
 			}
-
-			const currentKeys = container.ssh_keys || [];
-			if (currentKeys.includes(input.key)) {
-				return {
-					success: false,
-					message: 'This key is already added'
-				};
-			}
-			if (currentKeys.length >= 10) {
-				return {
-					success: false,
-					message: 'Maximum of 10 SSH keys allowed'
-				};
-			}
-
-			const keys = [...container.ssh_keys, input.key];
-
-			await db
-				.update(schema.containersTable)
-				.set({ ssh_keys: keys })
-				.where(eq(schema.containersTable.id, container.id));
-			scheduleSatelliteSync();
-
-			if (container.vmid) {
-				try {
-					await pveFetch(`/nodes/${container.node}/lxc/${container.vmid}/config`, 'PUT', {
-						'ssh-public-keys': `${BASTION_PROXY_PUB_KEY}\n${keys.join('\n')}`
-					});
-				} catch (e) {
-					if (e instanceof Error) {
-						console.error(
-							`Failed to update container SSH keys for ${container.username}:`,
-							e.message
-						);
-					} else {
-						console.error(
-							`Failed to update container SSH keys for ${container.username}, error unknown:`,
-							e
-						);
-					}
-				}
-			}
-
-			return { success: true, message: 'Key added', keys };
 		}),
 	removeKey: authedProcedure
 		.input(z.object({ key: z.string().min(1) }))
@@ -675,51 +629,13 @@ const userRouter = router({
 				};
 			}
 
-			const currentKeys = container.ssh_keys || [];
-
-			if (currentKeys.length <= 1) {
-				return {
-					success: false,
-					message: 'You must have at least one SSH key'
-				};
+			try {
+				const keys = await removeSshKey(container, sshKeyFingerprint(input.key));
+				return { success: true, message: 'Key removed', keys };
+			} catch (e) {
+				if (e instanceof SshKeyError) return { success: false, message: e.message };
+				throw e;
 			}
-
-			if (!currentKeys.includes(input.key)) {
-				return {
-					success: false,
-					message: 'Key not found'
-				};
-			}
-
-			const keys = currentKeys.filter((k) => k !== input.key);
-
-			await db
-				.update(schema.containersTable)
-				.set({ ssh_keys: keys })
-				.where(eq(schema.containersTable.id, container.id));
-			scheduleSatelliteSync();
-
-			if (container.vmid) {
-				try {
-					await pveFetch(`/nodes/${container.node}/lxc/${container.vmid}/config`, 'PUT', {
-						'ssh-public-keys': `${BASTION_PROXY_PUB_KEY}\n${keys.join('\n')}`
-					});
-				} catch (e) {
-					if (e instanceof Error) {
-						console.error(
-							`Failed to update container SSH keys for ${container.username}:`,
-							e.message
-						);
-					} else {
-						console.error(
-							`Failed to update container SSH keys for ${container.username}, error unknown:`,
-							e
-						);
-					}
-				}
-			}
-
-			return { success: true, message: 'Key removed', keys };
 		}),
 	restoreBackup: authedProcedure
 		.input(z.object({ volId: z.string().min(1) }))

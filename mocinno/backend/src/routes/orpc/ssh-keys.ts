@@ -1,8 +1,16 @@
+import { mcp } from '@orpc/mcp';
 import { openapi } from '@orpc/openapi';
 import { z } from 'zod';
 import { auth } from '@/modules/orpc';
 import { messageOutput, withActiveContainer, withContainer } from '@/modules/orpc/container';
-import { changeSshKeys, isSshPublicKey, MAX_SSH_KEYS, sshKeyFingerprint } from '@/ssh-keys';
+import {
+	addSshKey,
+	isSshPublicKey,
+	MAX_SSH_KEYS,
+	removeSshKey,
+	sshKeyFingerprint,
+	SshKeyError
+} from '@/ssh-keys';
 
 const tags = ['SSH Keys'];
 
@@ -11,12 +19,18 @@ const sshKeyOutput = z.object({
 	fingerprint: z.string().describe('SHA256 fingerprint, as shown by `ssh-keygen -lf`.')
 });
 
-// These control who can log in to the container, so they're deliberately not mcp tools
+// Changing keys controls who can log in to the container, so only listing them is an mcp tool
 export default {
 	list: withContainer
 		.meta(
 			auth({ requiredPerm: ['ssh-keys:read'] }),
-			openapi({ method: 'GET', path: '/ssh-keys', summary: 'List your SSH keys', tags })
+			openapi({ method: 'GET', path: '/ssh-keys', summary: 'List your SSH keys', tags }),
+			mcp.tool({
+				name: 'ssh-keys-info',
+				title: 'SSH Keys Info',
+				description:
+					'Get the SSH public keys that can log in to the container of the authenticated user'
+			})
 		)
 		.output(z.array(sshKeyOutput))
 		.handler(({ context: { container } }) =>
@@ -49,17 +63,13 @@ export default {
 		)
 		.output(sshKeyOutput)
 		.handler(async ({ input: { key }, context: { container }, errors }) => {
-			const fingerprint = sshKeyFingerprint(key);
-
-			await changeSshKeys(container, (current) => {
-				if (current.some((k) => sshKeyFingerprint(k) === fingerprint)) throw errors.CONFLICT();
-				if (current.length >= MAX_SSH_KEYS) {
-					throw errors.CONFLICT({ message: `Maximum of ${MAX_SSH_KEYS} SSH keys allowed.` });
-				}
-				return [...current, key];
-			});
-
-			return { key, fingerprint };
+			try {
+				await addSshKey(container, key);
+			} catch (error) {
+				if (error instanceof SshKeyError) throw errors.CONFLICT({ message: error.message });
+				throw error;
+			}
+			return { key, fingerprint: sshKeyFingerprint(key) };
 		}),
 	remove: withActiveContainer
 		.meta(
@@ -85,15 +95,12 @@ export default {
 		)
 		.output(messageOutput)
 		.handler(async ({ input: { fingerprint }, context: { container }, errors }) => {
-			await changeSshKeys(container, (current) => {
-				const remaining = current.filter((key) => sshKeyFingerprint(key) !== fingerprint);
-				if (remaining.length === current.length) {
-					throw errors.NOT_FOUND({ message: 'SSH key not found for this container.' });
-				}
-				if (!remaining.length) throw errors.CONFLICT();
-				return remaining;
-			});
-
+			try {
+				await removeSshKey(container, fingerprint);
+			} catch (error) {
+				if (error instanceof SshKeyError) throw errors[error.code]({ message: error.message });
+				throw error;
+			}
 			return { message: `SSH key removed: ${fingerprint}` };
 		})
 };

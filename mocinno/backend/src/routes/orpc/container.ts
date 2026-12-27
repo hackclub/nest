@@ -28,7 +28,7 @@ export default {
 			})
 		)
 		.handler(async ({ context }) => {
-			// Has its own permission, and shouldn't be available over mcp
+			// Reading these needs ssh-keys:read, see ./ssh-keys.ts
 			const container = { ...context.container, ssh_keys: undefined };
 			const status = await getContainerStatus(container);
 			const suspended = await isContainerSuspended(container);

@@ -25,14 +25,26 @@ export function isSshPublicKey(key: string) {
 	}
 }
 
+type Container = Pick<
+	typeof schema.containersTable.$inferSelect,
+	'id' | 'node' | 'vmid' | 'username'
+>;
+
+/** A change that isn't allowed, with a message that can be shown to the user */
+export class SshKeyError extends Error {
+	constructor(
+		readonly code: 'CONFLICT' | 'NOT_FOUND',
+		message: string
+	) {
+		super(message);
+	}
+}
+
 /**
  * Replaces a container's keys with the result of `change`, which can throw to cancel.
  * The row is locked meanwhile, so simultaneous changes can't undo each other.
  */
-export async function changeSshKeys(
-	container: Pick<typeof schema.containersTable.$inferSelect, 'id' | 'node' | 'vmid' | 'username'>,
-	change: (current: string[]) => string[]
-) {
+async function changeSshKeys(container: Container, change: (current: string[]) => string[]) {
 	const { containersTable } = schema;
 
 	const keys = await db.transaction(async (tx) => {
@@ -62,4 +74,32 @@ export async function changeSshKeys(
 			console.error(`Failed to update container SSH keys for ${container.username}:`, error);
 		}
 	}
+
+	return keys;
+}
+
+/** Adds a key that already passed `isSshPublicKey`. Throws an `SshKeyError` if it can't be added */
+export function addSshKey(container: Container, key: string) {
+	const fingerprint = sshKeyFingerprint(key);
+	return changeSshKeys(container, (current) => {
+		if (current.some((k) => sshKeyFingerprint(k) === fingerprint)) {
+			throw new SshKeyError('CONFLICT', 'This key is already added');
+		}
+		if (current.length >= MAX_SSH_KEYS) {
+			throw new SshKeyError('CONFLICT', `Maximum of ${MAX_SSH_KEYS} SSH keys allowed`);
+		}
+		return [...current, key];
+	});
+}
+
+/** Throws an `SshKeyError` if the key can't be removed */
+export function removeSshKey(container: Container, fingerprint: string) {
+	return changeSshKeys(container, (current) => {
+		const remaining = current.filter((key) => sshKeyFingerprint(key) !== fingerprint);
+		if (remaining.length === current.length) throw new SshKeyError('NOT_FOUND', 'Key not found');
+		if (!remaining.length) {
+			throw new SshKeyError('CONFLICT', 'You must have at least one SSH key');
+		}
+		return remaining;
+	});
 }

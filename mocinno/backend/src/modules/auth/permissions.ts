@@ -22,5 +22,6 @@ export const mcpPerms: Perms[] = [
 	'containers:write',
 	'backup:read',
 	'domains:read',
-	'domains:write'
+	'domains:write',
+	'ssh-keys:read'
 ];
