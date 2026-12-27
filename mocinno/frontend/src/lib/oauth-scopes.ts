@@ -14,7 +14,9 @@ const descriptions: Record<StandardScope | Perms, string> = {
 	'backup:write': 'Replace your container with one of its backups',
 	'domains:read': 'View your domains',
 	'domains:write': 'Add and remove your domains',
-	'projects:read': 'View your projects'
+	'projects:read': 'View your projects',
+	'ssh-keys:read': 'View your SSH keys',
+	'ssh-keys:write': 'Add and remove SSH keys that can log in to your container'
 };
 
 export function describeScopes(scope: string | null) {

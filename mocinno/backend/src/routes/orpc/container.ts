@@ -27,7 +27,9 @@ export default {
 				description: 'Get container information for the authenticated user'
 			})
 		)
-		.handler(async ({ context: { container } }) => {
+		.handler(async ({ context }) => {
+			// Has its own permission, and shouldn't be available over mcp
+			const container = { ...context.container, ssh_keys: undefined };
 			const status = await getContainerStatus(container);
 			const suspended = await isContainerSuspended(container);
 			return { ...container, status, suspended };

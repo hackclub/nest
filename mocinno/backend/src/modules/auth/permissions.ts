@@ -9,7 +9,9 @@ export const perms = z.enum([
 	'backup:write',
 	'domains:read',
 	'domains:write',
-	'projects:read'
+	'projects:read',
+	'ssh-keys:read',
+	'ssh-keys:write'
 ]);
 
 export type Perms = z.infer<typeof perms>;
