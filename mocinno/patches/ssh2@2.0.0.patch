@@ -1,0 +1,22 @@
+diff --git a/lib/client.js b/lib/client.js
+index 2ee388eaf2424e6e7ccf534d6b5fff9f807bead1..cdb59c9ac2006177c93eb17f3821155bb3422979 100644
+--- a/lib/client.js
++++ b/lib/client.js
+@@ -1231,7 +1231,7 @@ class Client extends EventEmitter {
+ 
+       if (typeof opts === 'object' && opts !== null) {
+         if (typeof opts.env === 'object' && opts.env !== null)
+-          todo.push(() => reqEnv(chan, opts.env, reqCb));
++          reqEnv(chan, opts.env);
+         if ((typeof opts.pty === 'object' && opts.pty !== null)
+             || opts.pty === true) {
+           todo.push(() => reqPty(chan, opts.pty, reqCb));
+@@ -1296,7 +1296,7 @@ class Client extends EventEmitter {
+ 
+       if (typeof opts === 'object' && opts !== null) {
+         if (typeof opts.env === 'object' && opts.env !== null)
+-          todo.push(() => reqEnv(chan, opts.env, reqCb));
++          reqEnv(chan, opts.env);
+         if ((typeof opts.x11 === 'object' && opts.x11 !== null)
+             || typeof opts.x11 === 'number'
+             || opts.x11 === true) {

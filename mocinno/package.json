@@ -51,5 +51,8 @@
 	"overrides": {
 		"cpu-features": "npm:@empty",
 		"globals": "npm:globals@17.7.0"
+	},
+	"patchedDependencies": {
+		"ssh2@2.0.0": "patches/ssh2@2.0.0.patch"
 	}
 }
