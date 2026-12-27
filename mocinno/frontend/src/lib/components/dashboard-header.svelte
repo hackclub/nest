@@ -8,11 +8,8 @@
 	import MenuIcon from '@lucide/svelte/icons/menu';
 	import type { ResolvedPathname } from '$app/types';
 
-	let {
-		admin,
-		viewer,
-		reviewer
-	}: { admin: boolean; viewer: boolean; reviewer: boolean } = $props();
+	let { admin, viewer, reviewer }: { admin: boolean; viewer: boolean; reviewer: boolean } =
+		$props();
 	let isMobileNavOpen = $state(false);
 
 	const container = getContainerContext();
@@ -20,7 +17,11 @@
 	type NavigationItem = { label: string; href: ResolvedPathname };
 
 	const navigationItems = $derived.by((): NavigationItem[] => {
-		if (container() && !page.url.pathname.startsWith('/admin')) {
+		if (
+			container() &&
+			!page.url.pathname.startsWith('/admin') &&
+			!page.url.pathname.startsWith('/settings')
+		) {
 			return [
 				{ label: 'Dashboard', href: resolve('/(authed)/dashboard') },
 				{ label: 'Terminal', href: resolve('/(authed)/dashboard/terminal') },
@@ -54,6 +55,14 @@
 					: []),
 				{ label: 'Unified', href: resolve('/(authed)/admin/unified') },
 				{ label: 'Engagement', href: resolve('/(authed)/admin/engagement') }
+			];
+		}
+
+		if (page.url.pathname.startsWith('/settings')) {
+			return [
+				{ label: 'Theme', href: resolve('/(authed)/settings') },
+				{ label: 'API', href: resolve('/(authed)/settings/api') },
+				{ label: 'OAuth', href: resolve('/(authed)/settings/oauth') }
 			];
 		}
 
@@ -99,8 +108,8 @@
 			</NavigationMenu.List>
 		</NavigationMenu.Root>
 		<div class="hidden w-full md:ms-auto md:flex md:w-auto">
-			{#if !page.url.pathname.startsWith('/admin')}
-				<Button href={resolve('/(authed)/settings')} class="cursor-pointer">Theme</Button>
+			{#if !page.url.pathname.startsWith('/admin') && !page.url.pathname.startsWith('/settings')}
+				<Button href={resolve('/(authed)/settings')} class="cursor-pointer">Settings</Button>
 				{#if admin}
 					<Button href={resolve('/(authed)/admin')}>
 						<span class="rainbow-text">Admin Panel</span>
@@ -140,13 +149,13 @@
 				{/each}
 			</ul>
 			<div class="mt-3 flex flex-col gap-2 border-t pt-3">
-				{#if !page.url.pathname.startsWith('/admin')}
+				{#if !page.url.pathname.startsWith('/admin') && !page.url.pathname.startsWith('/settings')}
 					<Button
 						href={resolve('/(authed)/settings')}
 						onclick={() => (isMobileNavOpen = false)}
 						class="w-full justify-start"
 					>
-						Theme
+						Settings
 					</Button>
 					{#if admin}
 						<Button

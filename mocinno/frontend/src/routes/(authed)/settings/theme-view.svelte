@@ -61,7 +61,7 @@
 {/snippet}
 
 <div class="flex flex-1 flex-col gap-4">
-	<h2 class="text-2xl font-bold tracking-tight">Themes (and maybe settings in the future)</h2>
+	<h2 class="text-2xl font-bold tracking-tight">Themes</h2>
 	<p class="mt-1 text-muted-foreground">Get yourself some badly implemented themes.</p>
 	<Separator class="my-4" />
 	{#if message}

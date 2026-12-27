@@ -157,7 +157,9 @@
 			<div class="flex items-center justify-between rounded-xl border bg-muted/25 p-5 shadow-sm">
 				<div>
 					<span class="font-medium">SSH Access:</span>
-					<code class="rounded-md border border-border px-2.5 py-1.5 font-mono text-sm">
+					<code
+						class="mt-2 block rounded-md border border-border px-2.5 py-1.5 font-mono text-sm wrap-anywhere md:mt-0 md:inline"
+					>
 						ssh {containerQuery.data?.username}@hackclub.app
 					</code>
 				</div>
@@ -165,12 +167,14 @@
 			<div class="flex items-center justify-between rounded-xl border bg-muted/25 p-5 shadow-sm">
 				<div>
 					<span class="font-medium">MCP Server:</span>
-					<code class="rounded-md border border-border px-2.5 py-1.5 font-mono text-sm">
+					<code
+						class="mt-2 block rounded-md border border-border px-2.5 py-1.5 font-mono text-sm wrap-anywhere md:mt-0 md:inline"
+					>
 						https://hackclub.app/api/mcp
 					</code>
 				</div>
 			</div>
-			<div class="mt-4 flex gap-x-3 border-t border-border pt-6">
+			<div class="mt-4 flex flex-col gap-3 border-t border-border pt-6 md:flex-row">
 				{#if containerQuery.data?.status?.status === 'running'}
 					<Button
 						size="lg"
@@ -199,32 +203,33 @@
 						{#if buttonState.start}<Spinner />{/if}Start Container
 					</Button>
 				{/if}
-				<div class="flex-1"></div>
-				{#if session().session.sudo && !containerQuery.data?.suspended}
-					<Button size="lg" class="cursor-pointer" onclick={() => exitSudo()}>Exit sudo</Button>
-				{/if}
-				{#if session().session.sudo}
-					<Button
-						size="lg"
-						variant="destructive"
-						class="cursor-pointer"
-						disabled={buttonState.delete || containerQuery.data?.suspended}
-						onclick={() => (deleteConfirmOpen = true)}
-					>
-						{#if buttonState.delete}<Spinner />{/if}Delete Container
-					</Button>
-				{:else}
-					<Button
-						href="{resolve('/auth/login')}?sudo=true"
-						data-sveltekit-reload
-						size="lg"
-						variant="destructive"
-						class="cursor-pointer"
-						disabled={buttonState.delete || containerQuery.data?.suspended}
-					>
-						{#if buttonState.delete}<Spinner />{/if}Delete Container
-					</Button>
-				{/if}
+				<div class="flex flex-col gap-3 md:ms-auto md:flex-row">
+					{#if session().session.sudo && !containerQuery.data?.suspended}
+						<Button size="lg" class="cursor-pointer" onclick={() => exitSudo()}>Exit sudo</Button>
+					{/if}
+					{#if session().session.sudo}
+						<Button
+							size="lg"
+							variant="destructive"
+							class="cursor-pointer"
+							disabled={buttonState.delete || containerQuery.data?.suspended}
+							onclick={() => (deleteConfirmOpen = true)}
+						>
+							{#if buttonState.delete}<Spinner />{/if}Delete Container
+						</Button>
+					{:else}
+						<Button
+							href="{resolve('/auth/login')}?sudo=true"
+							data-sveltekit-reload
+							size="lg"
+							variant="destructive"
+							class="cursor-pointer"
+							disabled={buttonState.delete || containerQuery.data?.suspended}
+						>
+							{#if buttonState.delete}<Spinner />{/if}Delete Container
+						</Button>
+					{/if}
+				</div>
 			</div>
 		{:else}
 			<Alert.Root
