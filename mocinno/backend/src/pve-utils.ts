@@ -1,23 +1,23 @@
-import {
-	type Backup,
-	type ClusterResources,
-	type BackupAttrs,
-	type NodeLXCConfig,
-	type NodeLXCInterfaces,
-	type NodeLXCStatusCurrent,
-	type NodeStatus,
-	type NodeStorageStatus,
-	type NodeTaskStatus,
-	type NodeLXCPending,
-	type NodeLXCStatusStop,
-	type NodeLXCDelete
-} from './types/pve';
 import { and, count, eq, isNotNull, isNull } from 'drizzle-orm';
 import { db as database, schema } from './db';
+import * as db from './db-helpers';
 
 import * as env from './env';
 import * as files from './files';
-import * as db from './db-helpers';
+import type {
+	Backup,
+	BackupAttrs,
+	ClusterResources,
+	NodeLXCConfig,
+	NodeLXCDelete,
+	NodeLXCInterfaces,
+	NodeLXCPending,
+	NodeLXCStatusCurrent,
+	NodeLXCStatusStop,
+	NodeStatus,
+	NodeStorageStatus,
+	NodeTaskStatus
+} from './types/pve';
 import { formatUptime } from './utils';
 
 const PVE_TIMEOUT_MS = 60_000;
@@ -50,7 +50,7 @@ export async function pveFetch<T>(
 
 	if (body) {
 		const params = new URLSearchParams();
-		Object.entries(body).forEach(([k, v]) => params.append(k, v.toString()));
+		Object.entries(body).forEach(([k, v]) => void params.append(k, v.toString()));
 		options.body = params;
 	}
 

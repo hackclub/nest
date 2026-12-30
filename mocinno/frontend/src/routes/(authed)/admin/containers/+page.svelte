@@ -1,10 +1,10 @@
 <script lang="ts">
+	import type { PaginationState } from '@tanstack/table-core';
 	import Head from '#lib/components/head.svelte';
-	import trpc from '#lib/trpc.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
 	import AdminTable from '#lib/components/tables/admin-table.svelte';
 	import { columns } from '#lib/components/tables/containers-table.js';
-	import type { PaginationState } from '@tanstack/table-core';
+	import { Separator } from '#lib/components/ui/separator/index.js';
+	import trpc from '#lib/trpc.js';
 	import MassMigrateDialog from './mass-migrate-dialog.svelte';
 
 	let { data } = $props();
@@ -51,9 +51,7 @@
 		<h2 class="text-2xl font-bold tracking-tight">Containers</h2>
 		<MassMigrateDialog onFinished={refresh} />
 	</div>
-	<p class="mt-1 text-muted-foreground">
-		People being dumb? <br />Send them to the void here
-	</p>
+	<p class="mt-1 text-muted-foreground">People being dumb? <br>Send them to the void here</p>
 	<Separator class="my-4" />
 	<AdminTable
 		data={containersList.data}

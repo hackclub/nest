@@ -1,5 +1,5 @@
-import type { LayoutServerLoad } from './$types';
 import { setFlash } from 'sveltekit-flash-message/server';
+import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ parent, cookies }) => {
 	const { container } = await parent();

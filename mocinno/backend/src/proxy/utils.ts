@@ -1,5 +1,3 @@
-import * as env from '@/env';
-import * as db from '@/db-helpers';
 import { SHARDS } from '@/utils';
 
 const shardZones = new Set(SHARDS.map((s) => `${s}.hackclub.app`));
@@ -29,15 +27,6 @@ export function scopeSetCookies(headers: Headers, host: string) {
 			console.warn(`[cookie-scope] ${host} tried to set a cookie on ${zone}, stripped Domain`);
 		}
 	}
-}
-
-export async function buildServerNames() {
-	const certs = await db.getAllCertificates();
-	const serverNames: { [key: string]: { cert: string; key: string } } = {};
-	for (const cert of certs) {
-		serverNames[cert.domain] = { cert: cert.cert, key: cert.key };
-	}
-	return serverNames;
 }
 
 export async function proxyRequest(req: Request, target: string) {
@@ -85,7 +74,7 @@ export async function proxyRequest(req: Request, target: string) {
 			statusText: proxyRes.statusText,
 			headers: resHeaders
 		});
-	} catch (err) {
+	} catch {
 		// commented out cause too much spam
 		//console.error(`Proxy error while proxying ${url.host} to ${target}:\n`, err);
 		return new Response('Bad Gateway', { status: 502 });
@@ -138,7 +127,8 @@ export const wsHandlers: Bun.WebSocketHandler<WSData> = {
 		if (backendWs.readyState === 1) {
 			backendWs.send(message);
 		} else if (backendWs.readyState === 0) {
-			(ws.data.queue ??= []).push(message);
+			ws.data.queue ??= [];
+			ws.data.queue.push(message);
 		}
 	},
 
@@ -209,64 +199,4 @@ export function proxyWebSocket(
 		return new Response('WebSocket upgrade failed', { status: 500 });
 	}
 	return undefined;
-}
-
-let proxyServer: Bun.Server<WSData> | null = null;
-
-export async function reloadProxy() {
-	const serverNames = await buildServerNames();
-	if (Object.keys(serverNames).length === 0) return;
-
-	const appPort = env.MOCINNO_PORT;
-	const appDomain = env.APP_DOMAIN;
-
-	const proxyFetch = async (
-		req: Request,
-		server: Bun.Server<WSData>
-	): Promise<Response | undefined> => {
-		try {
-			const host = new URL(req.url).hostname;
-
-			let target: string;
-			if (appDomain && host === appDomain) {
-				target = `127.0.0.1:${appPort}`;
-			} else {
-				const domainRow = await db.getDomainByName(host);
-				if (!domainRow) return new Response('Not found', { status: 404 });
-				target = domainRow.proxy.toString();
-			}
-
-			if (isWebSocketUpgrade(req)) {
-				return proxyWebSocket(req, target, server);
-			}
-			return proxyRequest(req, target);
-		} catch (err) {
-			if (err instanceof Error) {
-				console.error('Proxy error:', err.message);
-			} else {
-				console.error('Proxy error:', err);
-			}
-			return new Response('Bad Gateway', { status: 502 });
-		}
-	};
-
-	if (proxyServer) proxyServer.stop(true);
-
-	if (!env.DISABLE_SSL) {
-		proxyServer = Bun.serve<WSData>({
-			port: 443,
-			hostname: '0.0.0.0',
-			// longer than proxyRequest's 30s upstream timeout, bun's default of 10s drops slow pages
-			idleTimeout: 35,
-			tls: [
-				...Object.entries(serverNames).map(([domain, { cert, key }]) => ({
-					domain,
-					cert,
-					key
-				}))
-			],
-			fetch: proxyFetch,
-			websocket: wsHandlers
-		});
-	}
 }

@@ -1,6 +1,6 @@
-import { base } from '@/modules/orpc';
 import { openapi } from '@orpc/openapi';
 import { z } from 'zod';
+import { base } from '@/modules/orpc';
 import { nodeStats } from '@/routes/trpc/public';
 
 export default base

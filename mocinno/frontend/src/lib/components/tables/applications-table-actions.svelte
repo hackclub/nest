@@ -1,18 +1,18 @@
 <script lang="ts" module>
-	export { reasonSnippet };
+	export type { reasonSnippet };
 </script>
 
 <script lang="ts">
+	import { getFlash } from 'sveltekit-flash-message';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { refreshAll } from '$app/navigation';
-	import { type RouterOutput } from '#lib/trpc.js';
-	import { getFlash } from 'sveltekit-flash-message';
-	import { page } from '$app/state';
+	import type { RouterOutput } from '#lib/trpc.js';
 	import trpc from '#lib/trpc.js';
+	import { refreshAll } from '$app/navigation';
+	import { page } from '$app/state';
 
 	const flash = getFlash(page);
 
@@ -77,7 +77,9 @@
 		}}
 		disabled={processWorking}
 	>
-		{#if processWorking}<Spinner />{/if}
+		{#if processWorking}
+			<Spinner />
+		{/if}
 		Approve
 	</Button>
 	<Button
@@ -88,7 +90,9 @@
 		variant="destructive"
 		disabled={processWorking}
 	>
-		{#if processWorking}<Spinner />{/if}
+		{#if processWorking}
+			<Spinner />
+		{/if}
 		Reject
 	</Button>
 	<Dialog.Root bind:open={rejectOpen}>
@@ -123,9 +127,11 @@
 						disabled={processWorking}
 						placeholder="ur username bad"
 					/>
-					{#if rejectionError}<p role="alert" class="text-sm text-destructive">
+					{#if rejectionError}
+						<p role="alert" class="text-sm text-destructive">
 							{rejectionError}
-						</p>{/if}
+						</p>
+					{/if}
 				</div>
 				<Dialog.Footer>
 					<Button
@@ -134,10 +140,14 @@
 						disabled={processWorking}
 						onclick={() => {
 							rejectOpen = false;
-						}}>Cancel</Button
+						}}
 					>
+						Cancel
+					</Button>
 					<Button type="submit" variant="destructive" disabled={processWorking || !reason.trim()}>
-						{#if processWorking}<Spinner />{/if}
+						{#if processWorking}
+							<Spinner />
+						{/if}
 						Reject and send email
 					</Button>
 				</Dialog.Footer>
@@ -145,12 +155,14 @@
 		</Dialog.Content>
 	</Dialog.Root>
 {:else if status === 'approved'}
-	<span class="max-w-1/16 text-sm wrap-break-word whitespace-normal text-primary"
-		>Approved by {typeof reviewer === 'string' ? reviewer : reviewer?.email}</span
-	>
+	<span class="max-w-1/16 text-sm wrap-break-word whitespace-normal text-primary">
+		Approved by {typeof reviewer === 'string' ? reviewer : reviewer?.email}
+	</span>
 {:else if status === 'rejected'}
 	<div class="text-sm wrap-break-word whitespace-normal text-destructive">
 		<span>Rejected by {typeof reviewer === 'string' ? reviewer : reviewer?.email}</span>
-		{#if rejectionReason}<p class="mt-1 whitespace-pre-wrap">{rejectionReason}</p>{/if}
+		{#if rejectionReason}
+			<p class="mt-1 whitespace-pre-wrap">{rejectionReason}</p>
+		{/if}
 	</div>
 {/if}

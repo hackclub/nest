@@ -1,31 +1,31 @@
 <script lang="ts">
+	import type { PaginationState } from '@tanstack/table-core';
 	import Head from '#lib/components/head.svelte';
-	import { Separator } from '#lib/components/ui/separator/index.js';
 	import AdminTable from '#lib/components/tables/admin-table.svelte';
-	import Button from '#lib/components/ui/button/button.svelte';
+	import { downloadCsv } from '#lib/components/tables/csv.js';
 	import {
 		agedOutColumns,
 		agedOutCsv,
+		asLifecycleTab,
+		type LifecycleRow,
 		neverShippedColumns,
 		neverShippedCsv,
 		staleColumns,
 		staleCsv,
-		asLifecycleTab,
 		suspendedColumns,
 		suspendedCsv,
 		suspensionColumns,
 		suspensionCsv,
 		toWarnColumns,
-		toWarnCsv,
-		type LifecycleRow
+		toWarnCsv
 	} from '#lib/components/tables/lifecycle-table.js';
-	import { downloadCsv } from '#lib/components/tables/csv.js';
-	import type { PaginationState } from '@tanstack/table-core';
+	import Button from '#lib/components/ui/button/button.svelte';
+	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { invalidateAll } from '$app/navigation';
 	import EmailControls from './email-controls.svelte';
-	import SuspendControls from './suspend-controls.svelte';
 	import Exemptions from './exemptions.svelte';
 	import RetryEmails from './retry-emails.svelte';
+	import SuspendControls from './suspend-controls.svelte';
 
 	let { data } = $props();
 
@@ -141,9 +141,8 @@
 <div class="flex flex-1 flex-col gap-4">
 	<h2 class="text-2xl font-bold tracking-tight">Lifecycle</h2>
 	<p class="mt-1 text-muted-foreground">
-		Who has aged out or stopped shipping<br />Last checked on Hack Club Auth: {lists.lastChecked
-			? new Date(lists.lastChecked).toLocaleString()
-			: 'not yet'}
+		Who has aged out or stopped shipping<br>Last checked on Hack Club Auth:
+		{lists.lastChecked ? new Date(lists.lastChecked).toLocaleString() : 'not yet'}
 	</p>
 	<Separator class="my-4" />
 
@@ -151,10 +150,9 @@
 		<p class="rounded-md border border-border bg-muted p-4 text-sm text-muted-foreground">
 			{lists.backfill
 				? `The one-time Unified backfill ${lists.backfill}, but hasn't finished.`
-				: 'The one-time Unified backfill has not been run.'} Only projects approved in the last 90 days
-			are known until it does, so the shipping lists will be wrong (<code>
-				bun run unified:backfill
-			</code>).
+				: 'The one-time Unified backfill has not been run.'}
+			Only projects approved in the last 90 days are known until it does, so the shipping lists will
+			be wrong (<code> bun run unified:backfill </code>).
 		</p>
 	{/if}
 
@@ -190,15 +188,13 @@
 		{@const stats = lists.suspensionStats}
 		{@const restored = stats.restored.shipped + stats.restored.exempt + stats.restored.admin}
 		<p class="text-sm text-muted-foreground">
-			{stats.total.toLocaleString()} suspended so far: {stats.active.toLocaleString()} still suspended,
-			{restored.toLocaleString()} restored ({stats.restored.shipped} shipped, {stats.restored
-				.exempt}
-			exempt, {stats.restored.admin} by admin), {stats.purged} purged. Restore rate {stats.restoreRate ===
-			null
-				? 'unknown'
-				: `${Math.round(stats.restoreRate * 100)}%`}, assumed {Math.round(
-				stats.assumedRate * 100
-			)}%.
+			{stats.total.toLocaleString()} suspended so far: {stats.active.toLocaleString()} still
+			suspended,
+			{restored.toLocaleString()} restored ({stats.restored.shipped} shipped,
+			{stats.restored.exempt}
+			exempt, {stats.restored.admin} by admin), {stats.purged} purged. Restore rate
+			{stats.restoreRate === null ? 'unknown' : `${Math.round(stats.restoreRate * 100)}%`}, assumed
+			{Math.round(stats.assumedRate * 100)}%.
 		</p>
 	{/if}
 

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import CodeXml from '@lucide/svelte/icons/code-xml';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
-	import type { RouterOutput } from '#lib/trpc.js';
-	import ButtonLink from '#lib/components/button-link.svelte';
-	import { page } from '$app/state';
+	import CodeXml from '@lucide/svelte/icons/code-xml';
 	import { signInHref } from '#lib/auth.js';
+	import ButtonLink from '#lib/components/button-link.svelte';
+	import type { RouterOutput } from '#lib/trpc.js';
+	import { page } from '$app/state';
 	import type { Project } from '../../routes/(overview)/data.remote';
 	import ProjectCard from './projectCard.svelte';
 

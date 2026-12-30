@@ -1,12 +1,12 @@
 <script lang="ts">
-	import * as Table from '#lib/components/ui/table/index.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
+	import { getFlash } from 'sveltekit-flash-message';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import * as Table from '#lib/components/ui/table/index.js';
 	import type { RouterOutput } from '#lib/trpc.js';
 	import trpc from '#lib/trpc.js';
 	import { refreshAll } from '$app/navigation';
-	import { getFlash } from 'sveltekit-flash-message';
 	import { page } from '$app/state';
 
 	const flash = getFlash(page);
@@ -45,9 +45,9 @@
 			{#each backups as backup (backup.volid)}
 				<Table.Row>
 					<Table.Cell class="font-medium">{backup.volid}</Table.Cell>
-					<Table.Cell
-						>{new Date((backup.ctime || Date.now() / 1000) * 1000).toLocaleString()}</Table.Cell
-					>
+					<Table.Cell>
+						{new Date((backup.ctime || Date.now() / 1000) * 1000).toLocaleString()}
+					</Table.Cell>
 					<Table.Cell class="flex justify-end text-end">
 						<Button
 							variant="outline"

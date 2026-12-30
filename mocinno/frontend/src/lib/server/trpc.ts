@@ -2,9 +2,8 @@ import type { AppRouter } from '@mocinno/backend/trpc';
 import { createTRPCClient, httpLink, routerType } from '@trpc/client';
 import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies';
 import superjson from 'superjson';
-import { getRequestEvent } from '$app/server';
-
 import { APP_DOMAIN, APP_SECURE } from '$app/env/public';
+import { getRequestEvent } from '$app/server';
 
 const protocol = APP_SECURE ? 'https' : 'http';
 const defaultOrigin = `${protocol}://${APP_DOMAIN}`;

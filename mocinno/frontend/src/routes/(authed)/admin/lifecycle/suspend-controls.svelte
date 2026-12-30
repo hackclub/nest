@@ -1,15 +1,15 @@
 <script lang="ts" module>
-	let lastFinishedAt: number | null | undefined = undefined;
+	let lastFinishedAt: number | null | undefined;
 </script>
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
-	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { getFlash } from 'sveltekit-flash-message';
-	import { page } from '$app/state';
+	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import trpc, { type RouterOutput } from '#lib/trpc.js';
+	import { page } from '$app/state';
 
 	let {
 		due,
@@ -98,7 +98,7 @@
 
 	const start = async () => {
 		starting = true;
-		let result;
+		let result: RouterOutput['admin']['startLifecycleSuspensions'];
 		try {
 			result = await trpc.admin.startLifecycleSuspensions.mutate();
 		} catch (err) {
@@ -117,7 +117,9 @@
 </script>
 
 <Button variant="outline" disabled={testing} onclick={sendTest}>
-	{#if testing}<Spinner />{/if}
+	{#if testing}
+		<Spinner />
+	{/if}
 	Send test to me
 </Button>
 
@@ -144,7 +146,9 @@
 				<div class="flex justify-between text-sm">
 					<span>
 						Started by {job.startedBy}
-						{#if job.current}, on {job.current}{/if}
+						{#if job.current}
+							, on {job.current}
+						{/if}
 					</span>
 					<span>{done}/{job.total}</span>
 				</div>
@@ -153,8 +157,8 @@
 				</div>
 				{#if !job.running}
 					<p class="text-sm text-muted-foreground">
-						{job.cancelRequested ? 'Stopped' : 'Finished'}: {job.suspended} suspended, {job.failed
-							.length} failed, {job.skipped.length} skipped
+						{job.cancelRequested ? 'Stopped' : 'Finished'}: {job.suspended} suspended,
+						{job.failed.length} failed, {job.skipped.length} skipped
 					</p>
 				{/if}
 				{#if job.error}
@@ -182,14 +186,18 @@
 					Cancel
 				</Dialog.Close>
 				<Button variant="destructive" disabled={starting || due === 0 || !!blocked} onclick={start}>
-					{#if starting}<Spinner />{/if}
+					{#if starting}
+						<Spinner />
+					{/if}
 					Suspend
 				</Button>
 			</Dialog.Footer>
 		{:else}
 			<Dialog.Footer>
 				<Button variant="destructive" disabled={stopping || job.cancelRequested} onclick={stop}>
-					{#if stopping || job.cancelRequested}<Spinner />{/if}
+					{#if stopping || job.cancelRequested}
+						<Spinner />
+					{/if}
 					{job.cancelRequested ? 'Stopping' : 'Stop'}
 				</Button>
 			</Dialog.Footer>

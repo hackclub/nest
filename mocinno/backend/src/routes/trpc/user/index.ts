@@ -1,29 +1,29 @@
-import { router } from '@/modules/trpc';
-import { authedProcedure } from '@/modules/trpc';
+import { and, eq, isNull } from 'drizzle-orm';
+import { z } from 'zod';
 
 import { db, schema } from '@/db';
-import { z } from 'zod';
-import { and, eq, isNull } from 'drizzle-orm';
 import * as dbHelpers from '@/db-helpers';
+import { authedProcedure, router } from '@/modules/trpc';
 import {
-	getContainerIP,
-	getContainerStatus,
-	getContainerBackups,
-	isContainerSuspended,
-	getSuspensionMessage,
-	pveFetch,
-	waitForTask,
 	getBackupAttrs,
-	getContainerPending
+	getContainerBackups,
+	getContainerIP,
+	getContainerPending,
+	getContainerStatus,
+	getSuspensionMessage,
+	isContainerSuspended,
+	pveFetch,
+	waitForTask
 } from '@/pve-utils';
+import { scheduleSatelliteSync } from '@/satellite-sync';
 import {
 	addSshKey,
 	isSshPublicKey,
 	removeSshKey,
-	sshKeyFingerprint,
-	SshKeyError
+	SshKeyError,
+	sshKeyFingerprint
 } from '@/ssh-keys';
-
+import { createEmailAccount, getEmailAccount, resetEmailPassword } from '@/stalwart';
 import type {
 	Backup,
 	NodeLXCDelete,
@@ -33,8 +33,6 @@ import type {
 	NodeLXCStatusStop
 } from '@/types/pve';
 import { checkDNSVerification, isWhitelisted } from '@/utils';
-import { scheduleSatelliteSync } from '@/satellite-sync';
-import { createEmailAccount, getEmailAccount, resetEmailPassword } from '@/stalwart';
 
 const domainString = z.stringFormat('domain', z.regexes.domain);
 
@@ -368,7 +366,7 @@ const userRouter = router({
 
 			if (!whitelisted) {
 				const userDomains = await dbHelpers.getDomainsForUser(container.id);
-				const isSubOfOwned = userDomains.some((d) => input.domain.endsWith('.' + d.domain));
+				const isSubOfOwned = userDomains.some((d) => input.domain.endsWith(`.${d.domain}`));
 
 				if (!isSubOfOwned) {
 					const verified = await checkDNSVerification(input.domain, container.username);
@@ -583,7 +581,7 @@ const userRouter = router({
 				};
 			}
 
-			if (input.key && input.key.includes('PRIVATE KEY')) {
+			if (input.key?.includes('PRIVATE KEY')) {
 				return {
 					success: false,
 					message: 'Please use your public key, not your private key'
@@ -646,7 +644,7 @@ const userRouter = router({
 				}
 			});
 
-			if (!container || !container.vmid) {
+			if (!container?.vmid) {
 				return {
 					success: false,
 					message: 'No container found'

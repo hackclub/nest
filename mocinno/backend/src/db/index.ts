@@ -1,10 +1,9 @@
-import { join } from 'path';
-
+import { join } from 'node:path';
+import { sql } from 'bun';
 import { drizzle } from 'drizzle-orm/bun-sql';
 import { migrate } from 'drizzle-orm/bun-sql/migrator';
-import { sql } from 'bun';
-import * as schema from './schema';
 import { relations } from './relations';
+import * as schema from './schema';
 
 export const db = drizzle({ client: sql, relations: { ...relations, ...schema.authRelations } });
 

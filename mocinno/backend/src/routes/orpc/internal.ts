@@ -1,7 +1,10 @@
-import type { Context } from 'hono';
 import { openapi } from '@orpc/openapi';
 import { os } from '@orpc/server';
+import type { Context } from 'hono';
 import { z } from 'zod';
+import * as db from '@/db-helpers';
+import { NEST_ROLE, SATELLITE_SYNC_TOKEN } from '@/env';
+import * as files from '@/files';
 import { denyForward, localOnly } from '@/middleware';
 import {
 	getContainerIP,
@@ -10,10 +13,6 @@ import {
 	pveFetch,
 	waitForTask
 } from '@/pve-utils';
-import * as db from '@/db-helpers';
-import * as files from '@/files';
-import { SHARDS, userHostnames } from '@/utils';
-import { NEST_ROLE, SATELLITE_SYNC_TOKEN } from '@/env';
 import {
 	applySatelliteSync,
 	bearerMatches,
@@ -23,6 +22,7 @@ import {
 } from '@/satellite-sync';
 import { recordSshFailure, recordSshLogin, sshEventSchema } from '@/ssh-activity';
 import type { NodeLXCStatusStart } from '@/types/pve';
+import { SHARDS, userHostnames } from '@/utils';
 
 // Satellites serve these too, so don't use the base from @/modules/orpc: it loads better-auth,
 // which only main is configured for
@@ -99,7 +99,7 @@ const router = base
 				if (!username) return { config: {} };
 
 				const user = await db.findContainerByUsername(username);
-				if (!user || !user.vmid) return { config: {} };
+				if (!user?.vmid) return { config: {} };
 
 				if (await isContainerSuspended(user)) return { config: {} };
 

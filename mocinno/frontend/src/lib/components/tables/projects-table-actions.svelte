@@ -1,11 +1,11 @@
 <script lang="ts">
+	import { getFlash } from 'sveltekit-flash-message';
+	import ConfirmDialog from '#lib/components/confirm-dialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import ConfirmDialog from '#lib/components/confirm-dialog.svelte';
-	import { refreshAll } from '$app/navigation';
-	import { getFlash } from 'sveltekit-flash-message';
-	import { page } from '$app/state';
 	import trpc from '#lib/trpc.js';
+	import { refreshAll } from '$app/navigation';
+	import { page } from '$app/state';
 
 	const flash = getFlash(page);
 
@@ -39,6 +39,8 @@
 	size="sm"
 	disabled={deleteWorking}
 >
-	{#if deleteWorking}<Spinner />{/if}
+	{#if deleteWorking}
+		<Spinner />
+	{/if}
 	Delete
 </Button>

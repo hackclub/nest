@@ -1,10 +1,10 @@
 <script lang="ts">
-	import type { PageProps } from './$types';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { fade } from 'svelte/transition';
-	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
-	import Head from '#lib/components/head.svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import { fade } from 'svelte/transition';
+	import Head from '#lib/components/head.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
+	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 </script>

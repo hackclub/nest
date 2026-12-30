@@ -1,7 +1,7 @@
-import type { LayoutServerLoad } from './$types';
 import { safe } from '@trpc/client';
-import trpc from '#lib/server/trpc.js';
 import { setFlash } from 'sveltekit-flash-message/server';
+import trpc from '#lib/server/trpc.js';
+import type { LayoutServerLoad } from './$types';
 
 export const load = (async ({ locals, cookies }) => {
 	const [stats, error] = await safe(trpc.public.getStats.query());

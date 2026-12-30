@@ -1,7 +1,5 @@
-import type { LayoutServerLoad } from './$types';
 import { redirect } from '@sveltejs/kit';
-
-import trpc from '#lib/server/trpc.js';
+import type { LayoutServerLoad } from './$types';
 
 const VIEWER_PATHS = ['/admin', '/admin/unified', '/admin/engagement'];
 const REVIEWER_PATHS = ['/admin/applications'];

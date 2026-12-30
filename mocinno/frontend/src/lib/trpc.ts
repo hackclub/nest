@@ -1,12 +1,12 @@
 import type { AppRouter } from '@mocinno/backend/trpc';
-import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
 import {
 	createTRPCClient,
 	httpBatchLink,
 	httpSubscriptionLink,
-	splitLink,
-	routerType
+	routerType,
+	splitLink
 } from '@trpc/client';
+import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
 import superjson from 'superjson';
 
 export type RouterInput = inferRouterInputs<AppRouter>;

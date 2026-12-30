@@ -1,6 +1,6 @@
 import { getConnInfo } from '@hono/bun';
+import { createFactory, createMiddleware } from 'hono/factory';
 import { ipRestriction } from 'hono/ip-restriction';
-import { createMiddleware, createFactory } from 'hono/factory';
 import type { auth } from '@/modules/auth';
 
 export type userVariables = {
@@ -24,7 +24,7 @@ export const localOnly = ipRestriction(
 			'fe80::/10'
 		]
 	},
-	async (remote, c) => {
+	async (_remote, c) => {
 		return c.json({ error: 'Forbidden.', success: false }, 403);
 	}
 );

@@ -1,7 +1,7 @@
-import type { RequestHandler } from './$types';
 import { error, redirect } from '@sveltejs/kit';
 import { redirect as flashRedirect } from 'sveltekit-flash-message/server';
 import trpc from '#lib/server/trpc.js';
+import type { RequestHandler } from './$types';
 
 // Goes straight to Hack Club auth, there's no page to see here
 export const GET: RequestHandler = async ({ locals, url, cookies }) => {

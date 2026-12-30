@@ -1,21 +1,21 @@
+import { createResourceServerChallenge } from '@better-auth/oauth-provider';
 import { createMcpHonoApp } from '@modelcontextprotocol/hono';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
-import { appOriginForRequest, appOrigins, auth } from '@/modules/auth';
-import type { Principal } from '@/modules/orpc';
-import { publicRouter } from '@/routes/orpc';
 import { getMcpToolMeta, McpRegistrar } from '@orpc/mcp';
-import { onError, ORPCError } from '@orpc/server';
-import type { Context } from 'hono';
+import { ORPCError, onError } from '@orpc/server';
+import type { JWTPayload } from 'better-auth';
 import {
 	createDpopReplayStore,
 	isInsufficientScopeError,
 	requestToResourceInput,
-	verifyAccessTokenRequest,
-	type VerifyAccessTokenRequestOptions
+	type VerifyAccessTokenRequestOptions,
+	verifyAccessTokenRequest
 } from 'better-auth/oauth2';
-import type { JWTPayload } from 'better-auth';
-import { createResourceServerChallenge } from '@better-auth/oauth-provider';
 import type { HeadersInit } from 'bun';
+import type { Context } from 'hono';
+import { appOriginForRequest, appOrigins, auth } from '@/modules/auth';
+import type { Principal } from '@/modules/orpc';
+import { publicRouter } from '@/routes/orpc';
 
 function toChallengeResponse(
 	error: unknown,
@@ -99,11 +99,12 @@ app.all('/', async (c: Context) => {
 			return toChallengeResponse(error, resource);
 		}
 
-		let user: typeof auth.$Infer.Session.user | null = null;
+		let user: typeof auth.$Infer.Session.user | null;
 
 		try {
 			user = (await internalAdapter.findUserById(accessTokenClaims.sub as string)) as
-				typeof auth.$Infer.Session.user | null;
+				| typeof auth.$Infer.Session.user
+				| null;
 		} catch (error) {
 			console.error('Error fetching user:', error);
 			return toChallengeResponse(error, resource);
@@ -124,7 +125,7 @@ app.all('/', async (c: Context) => {
 			return await handler.fetch(c.req.raw, {
 				parsedBody: c.get('parsedBody'),
 				authInfo: {
-					token: accessTokenClaims.jti!,
+					token: accessTokenClaims.jti as string,
 					clientId: accessTokenClaims.client_id as string,
 					scopes,
 					extra: {

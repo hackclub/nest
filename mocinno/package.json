@@ -13,8 +13,8 @@
 		"dev": "bun run --parallel --env-file .env --filter \"*\" dev",
 		"bastion": "bun run --env-file .env --filter \"*\" bastion",
 		"unified:backfill": "bun run --env-file .env --filter \"*\" unified:backfill",
-		"lint": "prettier --check . && eslint .",
-		"format": "prettier --write ."
+		"lint": "bun run --parallel --no-exit-on-error --filter \"*\" lint",
+		"format": "bun run --parallel --no-exit-on-error --filter \"*\" format"
 	},
 	"workspaces": [
 		"backend",
@@ -30,19 +30,11 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@eslint/js": "^10.0.1",
-		"@types/bun": "catalog:",
-		"eslint": "^10.17.0",
-		"eslint-config-prettier": "^10.2.0",
-		"eslint-plugin-svelte": "^3.23.1",
-		"globals": "^17.7.0",
-		"typescript-eslint": "^8.77.0"
+		"@biomejs/biome": "2.6.12",
+		"@types/bun": "catalog:"
 	},
 	"dependencies": {
-		"@mocinno/backend": "workspace:",
-		"prettier": "^3.9.10",
-		"prettier-plugin-svelte": "^4.1.1",
-		"prettier-plugin-tailwindcss": "^0.8.0"
+		"@mocinno/backend": "workspace:"
 	},
 	"peerDependencies": {
 		"typescript": "catalog:"

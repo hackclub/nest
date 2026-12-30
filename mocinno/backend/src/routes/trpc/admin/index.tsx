@@ -1,34 +1,17 @@
-import { router } from '@/modules/trpc';
-import {
-	adminProcedure,
-	reviewerProcedure,
-	superadminProcedure,
-	viewerProcedure
-} from '@/modules/trpc';
-
+import ApprovedEmail from '@email/approved';
+import ApprovedShardEmail from '@email/approved-shard';
+import RejectedEmail from '@email/rejected';
+import { count, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { render } from 'react-email';
 import { z } from 'zod';
+import { applicationReviewSchema } from '@/application-review';
+import { getUnfinishedPurges, purgeContainer } from '@/container-purge';
+import { getContainerUsage } from '@/container-usage';
 import { db, schema } from '@/db';
-import { eq, or, inArray, sql, ilike, count } from 'drizzle-orm';
-import { ROOTFS, OS_TEMPLATE, SMTP_FROM, APP_DOMAIN } from '@/env';
-import { CONFIG, BASTION_PROXY_PUB_KEY } from '@/files';
-import {
-	getContainerStatus,
-	getNextNode,
-	getNextVmid,
-	getNodeStats,
-	getSuspendedCountsByNode,
-	isContainerSuspended,
-	pveFetch,
-	suspendContainer,
-	unsuspendContainer,
-	waitForTask
-} from '@/pve-utils';
 import * as dbHelpers from '@/db-helpers';
-import { buildNet0, ipv6ForVmid, syncContainerNetwork } from '@/network';
-import type { NodeLXCDelete, NodeLXCPost } from '@/types';
-import transporter from '@/mail';
-import { getUnifiedStats } from '@/unified';
 import { getEngagementStats } from '@/engagement';
+import { APP_DOMAIN, OS_TEMPLATE, ROOTFS, SMTP_FROM } from '@/env';
+import { BASTION_PROXY_PUB_KEY, CONFIG } from '@/files';
 import { getLifecycleLists } from '@/lifecycle';
 import { LIFECYCLE_EMAIL_KINDS } from '@/lifecycle-lists';
 import {
@@ -48,14 +31,31 @@ import {
 	startLifecycleSuspensions,
 	withContainerLock
 } from '@/lifecycle-suspend';
-import { getContainerUsage } from '@/container-usage';
-import { render } from 'react-email';
-import ApprovedEmail from '@email/approved';
-import ApprovedShardEmail from '@email/approved-shard';
-import RejectedEmail from '@email/rejected';
-import { applicationReviewSchema } from '@/application-review';
+import transporter from '@/mail';
+import {
+	adminProcedure,
+	reviewerProcedure,
+	router,
+	superadminProcedure,
+	viewerProcedure
+} from '@/modules/trpc';
+import { buildNet0, ipv6ForVmid, syncContainerNetwork } from '@/network';
+import {
+	getContainerStatus,
+	getNextNode,
+	getNextVmid,
+	getNodeStats,
+	getSuspendedCountsByNode,
+	isContainerSuspended,
+	pveFetch,
+	suspendContainer,
+	unsuspendContainer,
+	waitForTask
+} from '@/pve-utils';
 import { scheduleSatelliteSync } from '@/satellite-sync';
-import { getUnfinishedPurges, purgeContainer } from '@/container-purge';
+import type { NodeLXCDelete, NodeLXCPost } from '@/types';
+import { getUnifiedStats } from '@/unified';
+
 const { randomBytes } = await import('node:crypto');
 
 let nodeStats:
@@ -676,7 +676,7 @@ const adminRouter = router({
 					}
 				});
 
-				if (!container || !container.vmid) {
+				if (!container?.vmid) {
 					return { success: false, message: 'Container not found' };
 				}
 

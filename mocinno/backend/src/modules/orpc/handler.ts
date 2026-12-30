@@ -1,19 +1,21 @@
 import { OpenAPIHandler } from '@orpc/openapi/fetch';
-import { onError, ORPCError, type Router } from '@orpc/server';
+import { ORPCError, onError, type Router } from '@orpc/server';
 import {
 	CORSHandlerPlugin,
 	RequestHeadersHandlerPlugin,
-	ResponseHeadersHandlerPlugin,
 	type RequestHeadersHandlerPluginContext,
+	ResponseHeadersHandlerPlugin,
 	type ResponseHeadersHandlerPluginContext
 } from '@orpc/server/plugins';
 import type { Context } from 'hono';
-import { createMiddleware } from 'hono/factory';
+import { defineMiddleware } from 'hono/handler';
+import type { userVariables } from '@/middleware';
 
 interface HandlerContext
-	extends RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext {
+	extends RequestHeadersHandlerPluginContext,
+		ResponseHeadersHandlerPluginContext {
 	request: Request;
-	hono: Context;
+	hono: Context<{ Variables: userVariables }>;
 }
 
 /**
@@ -38,7 +40,7 @@ export function serveRouter(router: Router<HandlerContext>) {
 		]
 	});
 
-	return createMiddleware(async (c, next) => {
+	return defineMiddleware(async (c, next) => {
 		const { matched, response } = await handler.handle(c.req.raw, {
 			prefix: '/api',
 			context: { request: c.req.raw, hono: c }

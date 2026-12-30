@@ -16,8 +16,8 @@
 		"db:migrate": "drizzle-kit migrate",
 		"db:studio": "drizzle-kit studio",
 		"email:dev": "email dev",
-		"lint": "prettier --check .",
-		"format": "prettier --write ."
+		"lint": "biome check .",
+		"format": "biome check --linter-enabled=false --assist-enabled=true --write . && biome lint --only=nursery/useTailwindSortedClasses --write ."
 	},
 	"devDependencies": {
 		"@better-auth/oauth-provider": "^1.7.32",
@@ -29,8 +29,7 @@
 		"@types/react-dom": "^19.2.3",
 		"@types/ssh2": "^1.15.5",
 		"drizzle-kit": "rc",
-		"pg": "^8.22.0",
-		"prettier": "^3.10.3"
+		"pg": "^8.22.0"
 	},
 	"peerDependencies": {
 		"typescript": "catalog:"
@@ -54,7 +53,7 @@
 		"better-auth": "catalog:",
 		"date-fns": "^4.4.0",
 		"drizzle-orm": "rc",
-		"hono": "^5.0.6",
+		"hono": "^5.0.7",
 		"nodemailer": "^11.4.1",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",

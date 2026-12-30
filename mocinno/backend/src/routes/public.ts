@@ -1,8 +1,8 @@
-import { route } from '@/middleware';
-import * as env from '@/env';
-import router from '@/routes/orpc';
 import { OpenAPIGenerator } from '@orpc/openapi';
 import { ZodToJsonSchemaConverter } from '@orpc/zod';
+import * as env from '@/env';
+import { route } from '@/middleware';
+import router from '@/routes/orpc';
 
 const openAPIGenerator = new OpenAPIGenerator({
 	converters: [new ZodToJsonSchemaConverter()]

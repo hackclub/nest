@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import MenuIcon from '@lucide/svelte/icons/menu';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import * as NavigationMenu from '#lib/components/ui/navigation-menu/index.js';
 	import { navigationMenuTriggerStyle } from '#lib/components/ui/navigation-menu/navigation-menu-trigger.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
 	import { getContainerContext } from '#lib/user.js';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import MenuIcon from '@lucide/svelte/icons/menu';
 	import type { ResolvedPathname } from '$app/types';
 
 	let { admin, viewer, reviewer }: { admin: boolean; viewer: boolean; reviewer: boolean } =

@@ -1,17 +1,17 @@
 <script lang="ts">
-	import * as Table from '#lib/components/ui/table/index.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
+	import { createQuery } from '@tanstack/svelte-query';
+	import { getFlash } from 'sveltekit-flash-message';
+	import ConfirmDialog from '#lib/components/confirm-dialog.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import ConfirmDialog from '#lib/components/confirm-dialog.svelte';
+	import * as Table from '#lib/components/ui/table/index.js';
 	import type { RouterOutput } from '#lib/trpc.js';
 	import trpc from '#lib/trpc.js';
 	import { getUserContext } from '#lib/user.js';
-	import { resolve } from '$app/paths';
-	import { createQuery } from '@tanstack/svelte-query';
 	import { refreshAll } from '$app/navigation';
-	import { getFlash } from 'sveltekit-flash-message';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 
 	const flash = getFlash(page);
@@ -33,7 +33,7 @@
 		refetchInterval: 10000
 	}));
 
-	let buttonState = $state<{
+	const buttonState = $state<{
 		stop: boolean;
 		start: boolean;
 		reboot: boolean;
@@ -147,8 +147,8 @@
 					<Table.Row>
 						<Table.Cell class="font-medium">Memory</Table.Cell>
 						<Table.Cell>
-							{Math.floor((containerQuery.data?.status?.mem || 0) / 1048576)} / {(containerQuery
-								.data?.status?.maxmem || 0) / 1048576} MB
+							{Math.floor((containerQuery.data?.status?.mem || 0) / 1048576)} /
+							{(containerQuery.data?.status?.maxmem || 0) / 1048576} MB
 						</Table.Cell>
 					</Table.Row>
 				</Table.Body>
@@ -183,7 +183,9 @@
 						disabled={buttonState.stop || containerQuery.data?.suspended}
 						onclick={() => stopContainer()}
 					>
-						{#if buttonState.stop}<Spinner />{/if}Stop Container
+						{#if buttonState.stop}
+							<Spinner />
+						{/if}Stop Container
 					</Button>
 					<Button
 						size="lg"
@@ -191,7 +193,9 @@
 						disabled={buttonState.reboot || containerQuery.data?.suspended}
 						onclick={() => rebootContainer()}
 					>
-						{#if buttonState.reboot}<Spinner />{/if}Restart Container
+						{#if buttonState.reboot}
+							<Spinner />
+						{/if}Restart Container
 					</Button>
 				{:else}
 					<Button
@@ -200,7 +204,9 @@
 						disabled={buttonState.start || containerQuery.data?.suspended}
 						onclick={() => startContainer()}
 					>
-						{#if buttonState.start}<Spinner />{/if}Start Container
+						{#if buttonState.start}
+							<Spinner />
+						{/if}Start Container
 					</Button>
 				{/if}
 				<div class="flex flex-col gap-3 md:ms-auto md:flex-row">
@@ -215,7 +221,9 @@
 							disabled={buttonState.delete || containerQuery.data?.suspended}
 							onclick={() => (deleteConfirmOpen = true)}
 						>
-							{#if buttonState.delete}<Spinner />{/if}Delete Container
+							{#if buttonState.delete}
+								<Spinner />
+							{/if}Delete Container
 						</Button>
 					{:else}
 						<Button
@@ -226,7 +234,9 @@
 							class="cursor-pointer"
 							disabled={buttonState.delete || containerQuery.data?.suspended}
 						>
-							{#if buttonState.delete}<Spinner />{/if}Delete Container
+							{#if buttonState.delete}
+								<Spinner />
+							{/if}Delete Container
 						</Button>
 					{/if}
 				</div>

@@ -1,6 +1,6 @@
 import { createContext } from 'svelte';
 import type { AuthSession } from './auth';
-import { type RouterOutput } from './trpc';
+import type { RouterOutput } from './trpc';
 
 export const [getUserContext, setUserContext] = createContext<() => AuthSession>();
 

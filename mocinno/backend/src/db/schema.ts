@@ -6,12 +6,12 @@ import {
 	integer,
 	pgTable,
 	primaryKey,
-	text,
 	serial,
+	text,
 	timestamp
 } from 'drizzle-orm/pg-core';
 import { createSelectSchema } from 'drizzle-orm/zod';
-import { z } from 'zod';
+import type { z } from 'zod';
 import * as auth from './auth-schema';
 
 export const containersTable = pgTable('containers', {

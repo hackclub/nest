@@ -1,7 +1,7 @@
-import type { Actions, PageServerLoad } from './$types';
 import { fail } from '@sveltejs/kit';
 import { z } from 'zod';
 import trpc from '#lib/server/trpc.js';
+import type { Actions, PageServerLoad } from './$types';
 import { Theme } from './themes';
 
 export const load = (async ({ locals }) => {

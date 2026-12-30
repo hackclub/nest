@@ -1,13 +1,13 @@
 <script lang="ts">
-	import Head from '#lib/components/head.svelte';
-	import { Separator } from '#lib/components/ui/separator/index.js';
-	import AdminTable from '#lib/components/tables/admin-table.svelte';
-	import * as Select from '#lib/components/ui/select/index.js';
-	import Button from '#lib/components/ui/button/button.svelte';
-	import { downloadCsv } from '#lib/components/tables/csv.js';
-	import { usageColumns, usageCsv, type UsageRow } from '#lib/components/tables/usage-table.js';
-	import trpc from '#lib/trpc.js';
 	import type { PaginationState } from '@tanstack/table-core';
+	import Head from '#lib/components/head.svelte';
+	import AdminTable from '#lib/components/tables/admin-table.svelte';
+	import { downloadCsv } from '#lib/components/tables/csv.js';
+	import { type UsageRow, usageColumns, usageCsv } from '#lib/components/tables/usage-table.js';
+	import Button from '#lib/components/ui/button/button.svelte';
+	import * as Select from '#lib/components/ui/select/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
+	import trpc from '#lib/trpc.js';
 
 	let { data } = $props();
 
@@ -138,7 +138,7 @@
 <div class="flex flex-1 flex-col gap-4">
 	<h2 class="text-2xl font-bold tracking-tight">Usage</h2>
 	<p class="mt-1 text-muted-foreground">
-		What each container is using, averaged over up to {usage.windowDays} days<br />Last read from
+		What each container is using, averaged over up to {usage.windowDays} days<br>Last read from
 		Proxmox: {usage.lastSampledAt ? usage.lastSampledAt.toLocaleString() : 'not yet'}
 	</p>
 	<Separator class="my-4" />

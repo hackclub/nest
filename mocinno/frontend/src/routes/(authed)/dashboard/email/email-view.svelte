@@ -1,17 +1,17 @@
 <script lang="ts">
-	import { Separator } from '#lib/components/ui/separator/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import CheckCircle2Icon from '@lucide/svelte/icons/check-circle-2';
+	import { getFlash } from 'sveltekit-flash-message';
+	import * as Alert from '#lib/components/ui/alert/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import type { RouterOutput } from '#lib/trpc.js';
 	import trpc from '#lib/trpc.js';
 	import { refreshAll } from '$app/navigation';
-	import { getFlash } from 'sveltekit-flash-message';
 	import { page } from '$app/state';
 
 	const flash = getFlash(page);
@@ -89,17 +89,24 @@
 					<div class="flex items-center gap-2 pt-2">
 						<Checkbox id="aup-agreed" bind:checked={aupAgreed} />
 						<Label for="aup-agreed" class="text-sm font-normal text-muted-foreground">
-							I have read the <a
+							I have read the
+							<a
 								href="https://guides.hackclub.app/index.php/Acceptable_Use_Policy"
 								class="text-primary hover:underline"
 								rel="external"
-								target="_blank">Acceptable Use Policy</a
-							> and acknowledge that any violation is a permanent suspension
+								target="_blank"
+							>
+								Acceptable Use Policy
+							</a>
+							and acknowledge that any violation is a permanent suspension
 						</Label>
 					</div>
 				</div>
 				<Button onclick={create} disabled={creating || !aupAgreed} class="w-full sm:w-auto">
-					{#if creating}<Spinner />{/if} Create
+					{#if creating}
+						<Spinner />
+					{/if}
+					Create
 				</Button>
 			</Card.Content>
 		</Card.Root>
@@ -109,8 +116,10 @@
 				<div class="flex-1 space-y-1">
 					<p class="font-medium">{email.address}</p>
 					<p class="text-sm text-muted-foreground">
-						Use your mail via <a href="https://mail.hackclub.app" class="text-primary underline"
-							>mail.hackclub.app</a
+						Use your mail via
+						<a href="https://mail.hackclub.app" class="text-primary underline">
+							mail.hackclub.app
+						</a
 						>, or add mx.user.hackclub.app SMTP+IMAP to your email client of choice.
 					</p>
 				</div>
@@ -120,7 +129,10 @@
 					disabled={resetting}
 					class="w-full sm:w-auto"
 				>
-					{#if resetting}<Spinner />{/if} Reset password
+					{#if resetting}
+						<Spinner />
+					{/if}
+					Reset password
 				</Button>
 			</Card.Content>
 		</Card.Root>
@@ -130,8 +142,8 @@
 				<Dialog.Header>
 					<Dialog.Title>Reset your email password?</Dialog.Title>
 					<Dialog.Description>
-						Every device and app currently signed in to {email.address} will stop working until you enter
-						the new password.
+						Every device and app currently signed in to {email.address} will stop working until you
+						enter the new password.
 					</Dialog.Description>
 				</Dialog.Header>
 				<Dialog.Footer>

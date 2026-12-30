@@ -2,16 +2,16 @@ import * as env from './env';
 import { route } from './middleware';
 
 import '@/proxy/index.ts';
-import { mount } from 'hono/mount';
+import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
 import { websocket } from '@hono/bun';
+import { DPOP_SIGNING_ALGORITHMS } from 'better-auth/oauth2';
 import { logger } from 'hono/logger';
+import { mount } from 'hono/mount';
+import { appOriginForRequest, auth } from '@/modules/auth';
+import { serverClient } from '@/modules/auth/client';
+import { mcpPerms, perms } from '@/modules/auth/permissions';
 import { syncAllContainerNetworks } from '@/network';
 import { scheduleSatelliteSync } from '@/satellite-sync';
-import { serverClient } from '@/modules/auth/client';
-import { appOriginForRequest, auth } from '@/modules/auth';
-import { mcpPerms, perms } from '@/modules/auth/permissions';
-import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
-import { DPOP_SIGNING_ALGORITHMS } from 'better-auth/oauth2';
 
 const app = route.createApp();
 

@@ -26,21 +26,21 @@
 
 <svelte:head>
 	{#if ogTitle}
-		<meta property="og:title" content={ogTitle} />
+		<meta property="og:title" content={ogTitle}>
 	{:else}
-		<meta property="og:title" content={titleDerived} />
+		<meta property="og:title" content={titleDerived}>
 	{/if}
 	{#if ogDescription}
-		<meta property="og:description" content={ogDescription} />
+		<meta property="og:description" content={ogDescription}>
 	{/if}
 	{#if ogImage}
-		<meta property="og:image" content={ogImage} />
+		<meta property="og:image" content={ogImage}>
 	{/if}
 	{#if ogUrl}
-		<meta property="og:url" content={ogUrl} />
+		<meta property="og:url" content={ogUrl}>
 	{/if}
 	{#if articleAuthor}
-		<meta property="article:author" content={articleAuthor} />
+		<meta property="article:author" content={articleAuthor}>
 	{/if}
 	<title>{titleDerived}</title>
 </svelte:head>

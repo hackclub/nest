@@ -1,5 +1,5 @@
+import { randomBytes } from 'node:crypto';
 import { STALWART_API_KEY, STALWART_DOMAIN, STALWART_MAIL_DOMAIN } from './env';
-import { randomBytes } from 'crypto';
 
 type JmapCall = [string, Record<string, unknown>, string];
 

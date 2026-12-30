@@ -8,12 +8,12 @@ import {
 	buildLifecycleLists,
 	buildSuspensionList,
 	findResolvedSuspensions,
-	NEVER_SHIPPED_REASON,
-	normalizeEmail,
-	suspendAfter,
 	type LifecycleEmailKind,
 	type LifecycleMember,
 	type LifecycleRow,
+	NEVER_SHIPPED_REASON,
+	normalizeEmail,
+	suspendAfter,
 	type WarningRecord
 } from '@/lifecycle-lists';
 import { EXPECTED_RESTORE_RATE } from '@/pve-utils';

@@ -1,12 +1,10 @@
-import { router } from '@/modules/trpc';
-import { authedProcedure } from '@/modules/trpc';
 import * as dbHelpers from '@/db-helpers';
-
-import authRouter from './auth';
-import userRouter from './user';
+import { authedProcedure, router } from '@/modules/trpc';
 import adminRouter from './admin';
 import applicationRouter from './application';
+import authRouter from './auth';
 import publicRouter from './public';
+import userRouter from './user';
 
 export const appRouter = router({
 	isAdmin: authedProcedure.query(async ({ ctx }) => {

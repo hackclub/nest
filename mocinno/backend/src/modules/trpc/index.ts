@@ -1,13 +1,11 @@
 import { initTRPC, TRPCError } from '@trpc/server';
 import superjson from 'superjson';
-
-import { auth } from '@/modules/auth';
-
 import * as dbHelpers from '@/db-helpers';
+import type { Auth } from '@/modules/auth';
 
 interface TRPCContext {
-	session: typeof auth.$Infer.Session.session | null;
-	user: typeof auth.$Infer.Session.user | null;
+	session: Auth['$Infer']['Session']['session'] | null;
+	user: Auth['$Infer']['Session']['user'] | null;
 	headers: Headers;
 	resHeaders: Headers;
 	url: string;

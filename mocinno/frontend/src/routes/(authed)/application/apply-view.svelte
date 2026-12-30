@@ -1,18 +1,18 @@
 <script lang="ts">
-	import * as Form from '#lib/components/ui/form/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
 	import AlertCircleIcon from '@lucide/svelte/icons/alert-circle';
 	import CheckCircle2Icon from '@lucide/svelte/icons/check-circle-2';
-	import * as Select from '#lib/components/ui/select/index.js';
-	import { type RouterOutput } from '#lib/trpc.js';
-	import { formSchema, type FormSchema } from './schema';
-	import { type SuperValidated, type Infer, superForm } from 'sveltekit-superforms';
-	import { zod4Client } from 'sveltekit-superforms/adapters';
 	import { untrack } from 'svelte';
+	import { type Infer, type SuperValidated, superForm } from 'sveltekit-superforms';
+	import { zod4Client } from 'sveltekit-superforms/adapters';
+	import * as Alert from '#lib/components/ui/alert/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import * as Form from '#lib/components/ui/form/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import type { RouterOutput } from '#lib/trpc.js';
+	import { type FormSchema, formSchema } from './schema';
 
 	let {
 		form: initialForm,
@@ -43,7 +43,7 @@
 <div class="flex flex-1 flex-col gap-4">
 	<h2 class="text-2xl font-bold tracking-tight">Apply for Nest</h2>
 	<p class="mt-1 text-muted-foreground">
-		Apply for a container on Nest by filling out the details below.<br />
+		Apply for a container on Nest by filling out the details below.<br>
 		Confused? Consider
 		<a
 			href="https://guides.hackclub.app/index.php/Quickstart"
@@ -74,12 +74,15 @@
 			'container w-full flex-1 flex-col'
 		]}
 	>
-		{#if eligible.eligible && !eligible.hackatime_ban && ((application && application.status === 'rejected') || !application)}
+		{#if eligible.eligible &&
+			!eligible.hackatime_ban &&
+			((application && application.status === 'rejected') || !application)}
 			<form use:enhance method="POST">
 				<Card.Content>
 					{#if $errors._errors || $message}
 						<Alert.Root variant={$errors._errors ? 'destructive' : 'default'} class="mb-4">
-							{#if $errors._errors}<AlertCircleIcon />
+							{#if $errors._errors}
+								<AlertCircleIcon />
 							{:else}
 								<CheckCircle2Icon />
 							{/if}
@@ -168,7 +171,8 @@
 				</Card.Content>
 				<Card.Footer class="flex w-full flex-col items-center gap-2 md:flex-row">
 					<span>
-						By clicking "Submit Application", I agree to the <a
+						By clicking "Submit Application", I agree to the
+						<a
 							href="https://guides.hackclub.app/index.php/Acceptable_Use_Policy"
 							class="text-primary hover:underline"
 							rel="external"

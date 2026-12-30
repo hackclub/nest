@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { Separator } from '#lib/components/ui/separator/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
 	import { mode, setTheme as setThemeState } from 'mode-watcher';
-	import { themeInfo, Theme } from './themes';
 	import type { User } from '#lib/auth.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from './$types';
+	import { Theme, themeInfo } from './themes';
 
 	let { user, message }: { user: User; message?: string } = $props();
 

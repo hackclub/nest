@@ -1,0 +1,41 @@
+{
+	"$schema": "../node_modules/@biomejs/biome/configuration_schema.json",
+	"root": false,
+	"extends": "//",
+	"html": {
+		"experimentalFullSupportEnabled": true,
+		"formatter": {
+			"enabled": true,
+			"indentScriptAndStyle": true
+		}
+	},
+	"tailwind": {
+		"stylesheet": "./src/routes/layout.css"
+	},
+	"linter": {
+		"rules": {
+			"nursery": {
+				"noSvelteAsyncStore": "error",
+				"noSvelteAtDebugTags": "error",
+				"noSvelteAtHtmlTags": "error",
+				"noSvelteInspect": "error",
+				"noSvelteInternal": "error",
+				"noSvelteObjectInTextMustaches": "error",
+				"noSvelteUnnecessaryStateWrap": "error",
+				"useSvelteEventDispatcherTypes": "error",
+				"useSvelteKitResolve": "error",
+				"useSvelteReactiveClasses": "error",
+				"useSvelteRequireEachKey": "error"
+			},
+			"a11y": {
+				"useSemanticElements": "off",
+				"noInteractiveElementToNoninteractiveRole": "off",
+				"useKeyWithClickEvents": "off",
+				"noNoninteractiveElementInteractions": "off"
+			}
+		}
+	},
+	"files": {
+		"includes": ["**", "!static"]
+	}
+}

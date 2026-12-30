@@ -1,7 +1,7 @@
 import { createColumnHelper, renderComponent } from '@tanstack/svelte-table';
-import type { DataTableFeatures } from './admin-table-features.js';
-import { type RouterOutput } from '#lib/trpc.js';
 import booleanBadge from '#lib/components/boolean-badge.svelte';
+import type { RouterOutput } from '#lib/trpc.js';
+import type { DataTableFeatures } from './admin-table-features.js';
 import ContainersTableActions from './containers-table-actions.svelte';
 
 const columnHelper = createColumnHelper<

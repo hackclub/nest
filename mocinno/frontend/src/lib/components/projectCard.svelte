@@ -1,7 +1,7 @@
 <script lang="ts">
-	import CodeXml from '@lucide/svelte/icons/code-xml';
-	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ChevronUp from '@lucide/svelte/icons/chevron-up';
+	import CodeXml from '@lucide/svelte/icons/code-xml';
 	import type { Project } from '../../routes/(overview)/data.remote';
 
 	let { project }: { project: Project } = $props();
@@ -15,6 +15,7 @@
 
 {#snippet expandButton({ expanded, onclick }: { expanded: boolean; onclick: () => void })}
 	<button
+		type="button"
 		class="text-HCPurpleText hover:text-HCPurple absolute right-0 bottom-0 transition-colors"
 		{onclick}
 		aria-label={expanded ? 'Collapse description' : 'Expand description'}
@@ -36,7 +37,7 @@
 		height={200}
 		alt={`Project "${project.name}"`}
 		class="h-48 w-full rounded-t-md object-cover sm:h-56 md:h-64"
-	/>
+	>
 	<div class="flex flex-col gap-y-2 p-3 sm:p-4">
 		<div class="relative pb-6">
 			<div class="relative overflow-hidden">
@@ -68,7 +69,7 @@
 				height={20}
 				alt={project.authorName}
 				class="h-5 w-5 rounded-full"
-			/>
+			>
 			<p class="text-sm sm:text-base">{project.authorName}</p>
 		</div>
 	</div>

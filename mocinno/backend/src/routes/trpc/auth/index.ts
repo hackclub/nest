@@ -1,7 +1,7 @@
-import { authedProcedure, publicProcedure, router } from '@/modules/trpc';
+import { z } from 'zod';
 import type { auth } from '@/modules/auth';
 import { dispatchAuth } from '@/modules/auth/dispatch';
-import { z } from 'zod';
+import { authedProcedure, publicProcedure, router } from '@/modules/trpc';
 
 type OAuthClient = Awaited<ReturnType<typeof auth.api.getOAuthClientPublicPrelogin>>;
 

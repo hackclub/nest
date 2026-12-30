@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Config } from './types';
 import { isUndefinedOrEmpty } from './env';
+import type { Config } from './types';
 
 export const ENV_BASTION_PROXY_KEY_PUB = isUndefinedOrEmpty(
 	process.env.BASTION_PROXY_KEY_PUB,

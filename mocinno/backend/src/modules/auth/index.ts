@@ -1,28 +1,27 @@
-import { betterAuth } from 'better-auth/minimal';
-import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
-import { genericOAuth, jwt } from 'better-auth/plugins';
-import { cimd } from '@better-auth/cimd';
-import { oauthProvider, type OAuthOptions, type Scope } from '@better-auth/oauth-provider';
 import { apiKey } from '@better-auth/api-key';
+import { cimd } from '@better-auth/cimd';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
-import { createAuthMiddleware } from 'better-auth/api';
-import { db, schema } from '@/db';
-import { eq } from 'drizzle-orm';
-import { getOAuthState } from 'better-auth/api';
+import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
+import { type OAuthOptions, oauthProvider, type Scope } from '@better-auth/oauth-provider';
 import type { BetterAuthPlugin } from 'better-auth';
+import { createAuthMiddleware, getOAuthState } from 'better-auth/api';
+import { betterAuth } from 'better-auth/minimal';
+import { genericOAuth, jwt } from 'better-auth/plugins';
+import { eq } from 'drizzle-orm';
+import { db, schema } from '@/db';
 
 import {
-	ENCRYPTION_KEY,
 	APP_DOMAIN,
 	APP_SECURE,
+	ENCRYPTION_KEY,
 	OAUTH_CLIENT_ID,
 	OAUTH_CLIENT_SECRET
 } from '@/env';
 import { isContainerSuspended } from '@/pve-utils'; // if you need to regenerate auth schema you'll have to comment this out - Laura
-import { additionalUserFields } from './profile-policy';
-import { perms } from './permissions';
-import { noMcpRefreshTokens } from './mcp-refresh-tokens';
 import { recordWebVisit } from '@/web-activity';
+import { noMcpRefreshTokens } from './mcp-refresh-tokens';
+import { perms } from './permissions';
+import { additionalUserFields } from './profile-policy';
 
 // better-auth 1.7 moved generic oauth callbacks to /callback/:id, keep the
 // /oauth2/callback/:id url that's registered with hca (see routes/index.ts)

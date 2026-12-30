@@ -78,7 +78,7 @@
 						stroke-dashoffset={arc.offset}
 						class="cursor-default transition-all duration-150"
 						opacity={hovered && hovered !== arc.key ? 0.45 : 1}
-						role="presentation"
+						aria-hidden={true}
 						onmouseenter={() => (hovered = arc.key)}
 						onmouseleave={() => (hovered = null)}
 					>

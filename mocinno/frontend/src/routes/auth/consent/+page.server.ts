@@ -1,9 +1,9 @@
-import type { Actions, PageServerLoad } from './$types';
 import { fail, redirect as kitRedirect } from '@sveltejs/kit';
-import { redirect } from 'sveltekit-flash-message/server';
 import { TRPCClientError } from '@trpc/client';
-import trpc from '#lib/server/trpc.js';
+import { redirect } from 'sveltekit-flash-message/server';
 import { describeScopes } from '#lib/oauth-scopes.js';
+import trpc from '#lib/server/trpc.js';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load = (async ({ url, cookies }) => {
 	const oauthClient = await trpc.auth.oauthClient

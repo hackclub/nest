@@ -1,14 +1,14 @@
 <script lang="ts" generics="TData extends RowData">
-	import { type ColumnDef, type RowData, createTable, FlexRender } from '@tanstack/svelte-table';
-	import * as Table from '#lib/components/ui/table/index.js';
-	import { features, type DataTableFeatures } from './admin-table-features.js';
-	import { untrack } from 'svelte';
+	import SearchIcon from '@lucide/svelte/icons/search';
+	import { type ColumnDef, createTable, FlexRender, type RowData } from '@tanstack/svelte-table';
 	import type { PaginationState, SortingState } from '@tanstack/table-core';
+	import { untrack } from 'svelte';
 	import Button from '#lib/components/ui/button/button.svelte';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
 	import * as Pagination from '#lib/components/ui/pagination/index.js';
-	import SearchIcon from '@lucide/svelte/icons/search';
+	import * as Table from '#lib/components/ui/table/index.js';
+	import { type DataTableFeatures, features } from './admin-table-features.js';
 
 	type DataTableProps<TData extends RowData> = {
 		columns: ColumnDef<DataTableFeatures, TData>[];
@@ -34,7 +34,7 @@
 	} = $props();
 
 	let pagination = $state<PaginationState>({ pageIndex: 0, pageSize: 10 });
-	let sorting = $state<SortingState>([]);
+	const sorting = $state<SortingState>([]);
 
 	const table = createTable({
 		features,

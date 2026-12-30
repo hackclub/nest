@@ -1,13 +1,13 @@
 import { mcp } from '@orpc/mcp';
 import { openapi } from '@orpc/openapi';
 import { z } from 'zod';
+import { domainSelectSchema } from '@/db/schema';
 import * as dbHelpers from '@/db-helpers';
 import { auth } from '@/modules/orpc';
 import { messageOutput, withActiveContainer, withContainer } from '@/modules/orpc/container';
 import { getContainerIP } from '@/pve-utils';
 import { scheduleSatelliteSync } from '@/satellite-sync';
 import { checkDNSVerification, isWhitelisted } from '@/utils';
-import { domainSelectSchema } from '@/db/schema';
 
 const tags = ['Domains'];
 
@@ -63,7 +63,7 @@ export default {
 
 			const trusted =
 				isWhitelisted(domain, container.username) ||
-				domains.some((d) => domain.endsWith('.' + d.domain));
+				domains.some((d) => domain.endsWith(`.${d.domain}`));
 
 			if (!trusted && !(await checkDNSVerification(domain, container.username))) {
 				throw errors.PRECONDITION_FAILED({

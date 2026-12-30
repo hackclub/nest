@@ -17,7 +17,7 @@
 <PaginationPrimitive.Root
 	bind:ref
 	bind:page
-	role="navigation"
+	aria-disabled={true}
 	aria-label="pagination"
 	data-slot="pagination"
 	{count}

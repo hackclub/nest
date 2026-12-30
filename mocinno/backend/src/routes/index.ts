@@ -1,14 +1,12 @@
-import { route, authMiddleware } from '@/middleware';
-import { auth } from '@/modules/auth';
 import { trpcServer } from '@hono/trpc-server';
-
-import publicRoutes from './public';
-import mcpRoutes from './mcp';
-import termRoutes from './term';
-
-import { appRouter } from './trpc';
-import router from './orpc';
+import { authMiddleware, route } from '@/middleware';
+import { auth } from '@/modules/auth';
 import { serveRouter } from '@/modules/orpc/handler';
+import mcpRoutes from './mcp';
+import router from './orpc';
+import publicRoutes from './public';
+import termRoutes from './term';
+import { appRouter } from './trpc';
 
 const app = route.createApp().basePath('/api');
 

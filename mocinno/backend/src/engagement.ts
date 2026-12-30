@@ -1,4 +1,4 @@
-import { gte, sql, sum, type SQL } from 'drizzle-orm';
+import { gte, type SQL, sql, sum } from 'drizzle-orm';
 
 import { db, schema } from '@/db';
 import { localDay } from '@/ssh-activity';

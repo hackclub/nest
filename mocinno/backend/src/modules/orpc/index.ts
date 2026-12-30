@@ -1,19 +1,20 @@
+import { openapi } from '@orpc/openapi';
+import { defineMeta, ORPCError, os } from '@orpc/server';
 import type {
 	RequestHeadersHandlerPluginContext,
 	ResponseHeadersHandlerPluginContext
 } from '@orpc/server/plugins';
-import { defineMeta, ORPCError, os } from '@orpc/server';
-import { openapi } from '@orpc/openapi';
 import { isAPIError } from 'better-auth/api';
 import { createDpopReplayStore, verifyAccessTokenRequest } from 'better-auth/oauth2';
-import { appOriginForRequest, auth as authServer } from '@/modules/auth';
-import { perms, type Perms } from '@/modules/auth/permissions';
 import { z } from 'zod';
+import { appOriginForRequest, auth as authServer } from '@/modules/auth';
+import { type Perms, perms } from '@/modules/auth/permissions';
 
 export type { Perms };
 
 interface ServerContext
-	extends RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext {
+	extends RequestHeadersHandlerPluginContext,
+		ResponseHeadersHandlerPluginContext {
 	// Dpop proofs are bound to these, headers come from the plugins
 	request?: Pick<Request, 'method' | 'url'>;
 	// Set by routes/mcp.ts, which verifies the token itself. Never set this from unverified input

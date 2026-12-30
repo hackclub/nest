@@ -1,11 +1,11 @@
 <script lang="ts">
+	import { getFlash } from 'sveltekit-flash-message';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import { refreshAll } from '$app/navigation';
-	import { APP_DOMAIN, APP_SECURE } from '$app/env/public';
-	import { getFlash } from 'sveltekit-flash-message';
-	import { page } from '$app/state';
 	import trpc from '#lib/trpc.js';
+	import { APP_DOMAIN, APP_SECURE } from '$app/env/public';
+	import { refreshAll } from '$app/navigation';
+	import { page } from '$app/state';
 
 	const flash = getFlash(page);
 
@@ -34,7 +34,9 @@
 </script>
 
 <Button onclick={deleteInvite} variant="destructive" disabled={deleteWorking}>
-	{#if deleteWorking}<Spinner />{/if}
+	{#if deleteWorking}
+		<Spinner />
+	{/if}
 	Revoke
 </Button>
 <Button onclick={copyInviteCode} variant="outline">Copy Code</Button>

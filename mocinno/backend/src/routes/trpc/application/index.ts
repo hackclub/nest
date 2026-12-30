@@ -1,13 +1,10 @@
-import { router } from '@/modules/trpc';
-import { authedProcedure } from '@/modules/trpc';
-import { z } from 'zod';
-
-import { db } from '@/db';
-import { auth } from '@/modules/auth';
-
-import * as dbHelpers from '@/db-helpers';
-import { checkUsername, getTemplates } from '@/utils';
 import { utils as sshutils } from 'ssh2';
+import { z } from 'zod';
+import { db } from '@/db';
+import * as dbHelpers from '@/db-helpers';
+import { auth } from '@/modules/auth';
+import { authedProcedure, router } from '@/modules/trpc';
+import { checkUsername, getTemplates } from '@/utils';
 
 const applicationRouter = router({
 	checkUsername: authedProcedure.input(z.string()).query(async ({ input }) => {
@@ -83,7 +80,7 @@ const applicationRouter = router({
 			console.error(`Error checking hackatime ban status: ${err}`);
 		}
 
-		// eslint-disable-next-line no-useless-assignment
+		// biome-ignore lint/nursery/noUselessAssignment: explicit default before the checks below
 		let failReason = '';
 		let eligible = verification_status === 'verified';
 
@@ -186,7 +183,7 @@ const applicationRouter = router({
 					}
 				);
 
-				if (!result.ok && result.status != 404) {
+				if (!result.ok && result.status !== 404) {
 					console.error(
 						`Failed to check hackatime ban status: ${result.status} - ${await result.text()}`
 					);

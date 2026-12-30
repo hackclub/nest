@@ -8,8 +8,8 @@ import {
 	isSshPublicKey,
 	MAX_SSH_KEYS,
 	removeSshKey,
-	sshKeyFingerprint,
-	SshKeyError
+	SshKeyError,
+	sshKeyFingerprint
 } from '@/ssh-keys';
 
 const tags = ['SSH Keys'];

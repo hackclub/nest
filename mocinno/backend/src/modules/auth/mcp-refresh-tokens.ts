@@ -59,11 +59,12 @@ export const noMcpRefreshTokens = (providerScopes: readonly string[]): BetterAut
 				matcher: (ctx) => ctx.path === '/oauth2/token',
 				handler: createAuthMiddleware(async (ctx) => {
 					const returned = ctx.context.returned as
-						{ access_token?: string; refresh_token?: string } | undefined;
+						| { access_token?: string; refresh_token?: string }
+						| undefined;
 					if (!returned?.refresh_token || !returned.access_token) return;
 					if (!includesMcp(jwtAudience(returned.access_token))) return;
 
-					const { refresh_token: _, ...response } = returned;
+					const response = { access_token: returned.access_token };
 					return ctx.json(response);
 				})
 			}

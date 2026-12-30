@@ -1,6 +1,6 @@
-import trpc from '#lib/server/trpc.js';
-import { sequence, type Handle } from '@sveltejs/kit/hooks';
 import * as Sentry from '@sentry/sveltekit';
+import { type Handle, sequence } from '@sveltejs/kit/hooks';
+import trpc from '#lib/server/trpc.js';
 
 // Required for browser profiling: the JS Self-Profiling API needs this header
 const documentPolicyHandle: Handle = async ({ event, resolve }) => {

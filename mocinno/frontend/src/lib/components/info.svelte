@@ -1,7 +1,7 @@
 <script lang="ts">
 	import CPU from '@lucide/svelte/icons/cpu';
-	import Memory from '@lucide/svelte/icons/memory-stick';
 	import Drive from '@lucide/svelte/icons/hard-drive';
+	import Memory from '@lucide/svelte/icons/memory-stick';
 	import Network from '@lucide/svelte/icons/network';
 	import type { Snippet } from 'svelte';
 	import type { RouterOutput } from '#lib/trpc.js';
@@ -132,8 +132,9 @@
 				and two
 				<a href="https://www.hetzner.com/sb/" class="text-primary hover:underline">
 					Hetzner Auction
-				</a> dedicated servers, located in Helsinki, Finland. It uses Proxmox VE 9 and is hosting the
-				LXC containers for all users, nest infra stuff is running on another dedi.
+				</a>
+				dedicated servers, located in Helsinki, Finland. It uses Proxmox VE 9 and is hosting the LXC
+				containers for all users, nest infra stuff is running on another dedi.
 			</p>
 			<p class="mt-2">
 				<a
@@ -145,7 +146,8 @@
 			</p>
 		</div>
 		<pre
-			class="mb-4 w-full scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-900 overflow-x-auto text-xs text-primary sm:w-1/3">
+			class="mb-4 w-full scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-900 overflow-x-auto text-xs text-primary sm:w-1/3"
+		>
       {`
                  _
  _ __   ___  ___| |_
@@ -174,14 +176,15 @@
 		Every computer that you use has an operating system. An operating system manages your
 		computer&apos;s resources and makes sure that everything running on your computer, from the
 		internal system tools to the web browser you&apos;re using to read this, has time to run.
-		<br />
-		<br />
-		Popular operating systems include Windows, MacOS, and Linux! Linux isn&apos;t used as much as Windows
-		and MacOS for personal computers, but it&apos;s still popular among developers and enthusiasts. However,
-		Linux is the standard for servers! That&apos;s why we use Linux for Nest. It&apos;s a little different
-		from what you might be used to, but you&apos;ll be working with Linux in no time!
-		<br />
-		<br />
+		<br>
+		<br>
+		Popular operating systems include Windows, MacOS, and Linux! Linux isn&apos;t used as much as
+		Windows and MacOS for personal computers, but it&apos;s still popular among developers and
+		enthusiasts. However, Linux is the standard for servers! That&apos;s why we use Linux for Nest.
+		It&apos;s a little different from what you might be used to, but you&apos;ll be working with
+		Linux in no time!
+		<br>
+		<br>
 		<a href="https://guides.hackclub.app/index.php/Linux" class="text-primary hover:underline">
 			Learn more about Linux on Nest Guides
 		</a>
@@ -196,16 +199,16 @@
 		<a href="https://hackclub.slack.com/archives/C097AL5AUH0" class="text-primary hover:underline">
 			#nest-help
 		</a>
-		channel on Slack is the best place to ask any questions related to Nest, and you can also ask in other
-		channels like
+		channel on Slack is the best place to ask any questions related to Nest, and you can also ask in
+		other channels like
 		<a href="https://hackclub.slack.com/archives/C0EA9S0A0" class="text-primary hover:underline">
 			#code
 		</a>
 		if you have a question related to your project.
-		<br />
-		<br />
-		Nest also has a team of 9 active admins who are able to assist you with any requests you might have.
-		For *urgent* issues you can ping the @nestadmins group on Slack.
+		<br>
+		<br>
+		Nest also has a team of 9 active admins who are able to assist you with any requests you might
+		have. For *urgent* issues you can ping the @nestadmins group on Slack.
 	</p>
 {/snippet}
 
@@ -232,6 +235,7 @@
 		<div class="flex flex-wrap border-b border-chart-3/40">
 			{#each Object.keys(tabContent) as tab (tab)}
 				<button
+					type="button"
 					class={`grow px-4 py-2 text-sm transition-colors sm:px-6 sm:py-3 sm:text-base ${
 						activeTab === tab
 							? 'bg-opacity-50 bg-primary text-primary-foreground'

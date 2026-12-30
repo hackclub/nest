@@ -1,11 +1,9 @@
-import type { LayoutServerLoad } from './$types';
-import { redirect, error } from '@sveltejs/kit';
-import { loadFlash } from 'sveltekit-flash-message/server';
-import { setFlash } from 'sveltekit-flash-message/server';
 import * as Sentry from '@sentry/sveltekit';
-
+import { error, redirect } from '@sveltejs/kit';
+import { loadFlash, setFlash } from 'sveltekit-flash-message/server';
 import trpc from '#lib/server/trpc.js';
 import type { RouterOutput } from '#lib/trpc.js';
+import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = loadFlash(async ({ locals, cookies }) => {
 	if (!locals.session || !locals.user) {

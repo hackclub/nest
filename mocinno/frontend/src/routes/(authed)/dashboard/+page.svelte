@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { PageProps } from './$types';
 	import Head from '#lib/components/head.svelte';
+	import type { PageProps } from './$types';
 	import ContainerView from './container-view.svelte';
 
 	let { data }: PageProps = $props();

@@ -1,8 +1,8 @@
 import * as db from './db-helpers';
-import { pveFetch, setContainerDescription } from './pve-utils';
-import type { NodeLXCIndex, NodeLXCInterfaces, NodeLXCStatusStop } from './types/pve';
 import * as env from './env';
 import * as files from './files';
+import { pveFetch, setContainerDescription } from './pve-utils';
+import type { NodeLXCIndex, NodeLXCInterfaces, NodeLXCStatusStop } from './types/pve';
 
 const WINDOW_MS = 5 * 60 * 1000;
 const SLOW_BIG_HIT_THRESHOLD = 100;
@@ -70,7 +70,7 @@ async function refreshIPMap() {
 						`/nodes/${node}/lxc/${ct.vmid}/interfaces`
 					);
 					const eth0 = ifaces.data?.find((i) => i.name === 'eth0');
-					const ip = eth0?.['inet']?.split('/')[0];
+					const ip = eth0?.inet?.split('/')[0];
 					if (ip) {
 						ipToVmid.set(ip, ct.vmid);
 						vmidsWithKnownIP.add(ct.vmid);

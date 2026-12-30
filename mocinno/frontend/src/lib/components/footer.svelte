@@ -1,8 +1,8 @@
 <script lang="ts">
 	import CodeXml from '@lucide/svelte/icons/code-xml';
 	import FooterPattern from '#lib/assets/footer-pattern.svg?no-inline';
-	import { page } from '$app/state';
 	import { signInHref } from '#lib/auth.js';
+	import { page } from '$app/state';
 </script>
 
 <footer
@@ -15,7 +15,7 @@
 			<div class="flex flex-col items-center lg:items-start">
 				<h2 class="mb-4 text-2xl font-medium lg:text-3xl">Ready to get started?</h2>
 				<a
-					href={/* eslint-disable-line */ signInHref(page.url.searchParams.get('invite'))}
+					href={signInHref(page.url.searchParams.get('invite'))}
 					data-sveltekit-reload
 					class="flex cursor-pointer items-center gap-x-2 rounded-lg border-2 border-primary bg-primary px-4 py-2 text-base font-medium text-primary-foreground transition-all duration-300 hover:scale-105 active:scale-95 2xl:text-xl"
 				>
@@ -46,6 +46,7 @@
 					<span class="text-gray-500">|</span>
 					<a
 						href="/privacy.pdf"
+						rel="external"
 						class="text-lg font-medium text-primary/80 transition-colors hover:text-foreground"
 					>
 						Privacy

@@ -1,15 +1,15 @@
 <script lang="ts">
-	import NestLogo from '#lib/components/nestlogo.svelte';
-	import Menu from '@lucide/svelte/icons/menu';
-	import Terminal from '@lucide/svelte/icons/terminal';
-	import House from '@lucide/svelte/icons/house';
-	import ToolCase from '@lucide/svelte/icons/tool-case';
 	import Book from '@lucide/svelte/icons/book';
+	import House from '@lucide/svelte/icons/house';
+	import Menu from '@lucide/svelte/icons/menu';
 	import Server from '@lucide/svelte/icons/server';
+	import Terminal from '@lucide/svelte/icons/terminal';
+	import ToolCase from '@lucide/svelte/icons/tool-case';
+	import type { Component } from 'svelte';
+	import { signInHref } from '#lib/auth.js';
+	import NestLogo from '#lib/components/nestlogo.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { signInHref } from '#lib/auth.js';
-	import type { Component } from 'svelte';
 
 	interface NavItem {
 		href: string;
@@ -63,7 +63,7 @@
 		</a>
 		{#each navItems as item (item.href)}
 			<a
-				href={/* eslint-disable-line */ item.href}
+				href={item.href}
 				class="group flex items-center text-xl font-light transition-colors hover:text-primary 2xl:text-2xl"
 			>
 				<span class="mr-2 transition-transform group-hover:scale-110">
@@ -77,14 +77,16 @@
 	</div>
 
 	<div class="flex justify-end bg-[#03001c] shadow-lg lg:hidden">
-		<button class="z-50" onclick={() => (isOpen = !isOpen)}><Menu class="text-lg" /></button>
+		<button class="z-50" type="button" onclick={() => (isOpen = !isOpen)}>
+			<Menu class="text-lg" />
+		</button>
 
 		<div
 			class={`${isOpen ? 'absolute' : 'hidden'} right-0 z-40 mt-10 h-screen w-screen gap-y-10 border-t-2 border-violet-950 p-5 backdrop-blur-3xl backdrop-brightness-50`}
 		>
 			{#each navItems as item (item.href)}
 				<a
-					href={/* eslint-disable-line */ item.href}
+					href={item.href}
 					onclick={() => (isOpen = false)}
 					class="group ml-5 flex items-center py-5 text-xl font-light transition-colors hover:text-primary"
 				>
@@ -97,7 +99,7 @@
 				</a>
 			{/each}
 			<a
-				href={/* eslint-disable-line */ signInHref(page.url.searchParams.get('invite'))}
+				href={signInHref(page.url.searchParams.get('invite'))}
 				data-sveltekit-reload
 				class="group ml-5 flex items-center py-5 text-xl font-light transition-colors hover:text-primary"
 			>
@@ -113,7 +115,7 @@
 		class="absolute right-8 hidden animate-fadeInDown items-center justify-end gap-x-4 py-4 opacity-0 lg:flex lg:py-8"
 	>
 		<a
-			href={/* eslint-disable-line */ signInHref(page.url.searchParams.get('invite'))}
+			href={signInHref(page.url.searchParams.get('invite'))}
 			data-sveltekit-reload
 			class="group flex cursor-pointer items-center gap-x-2 rounded-lg border-2 border-primary px-4 py-2 font-dm-mono text-sm font-medium transition-all duration-200 hover:scale-105 active:scale-95 tabletx:text-base 2xl:text-xl"
 		>

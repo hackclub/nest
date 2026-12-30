@@ -1,18 +1,17 @@
+import AgedOutEmail, { subject as agedOutSubject } from '@email/aged-out';
+import NeverShippedEmail, { subject as neverShippedSubject } from '@email/never-shipped';
 import { and, eq } from 'drizzle-orm';
 import { render } from 'react-email';
-
 import { db, schema } from '@/db';
 import { SMTP_FROM } from '@/env';
 import { getLifecycleLists } from '@/lifecycle';
 import {
-	normalizeEmail,
-	suspendAfter,
 	type LifecycleEmailKind,
-	type LifecycleRow
+	type LifecycleRow,
+	normalizeEmail,
+	suspendAfter
 } from '@/lifecycle-lists';
 import transporter from '@/mail';
-import AgedOutEmail, { subject as agedOutSubject } from '@email/aged-out';
-import NeverShippedEmail, { subject as neverShippedSubject } from '@email/never-shipped';
 
 const SEND_DELAY_MS = 1000;
 
@@ -173,7 +172,7 @@ export async function startLifecycleEmails(kind: LifecycleEmailKind, startedBy: 
 		current.finishedAt = new Date();
 	};
 
-	let recipients;
+	let recipients: Awaited<ReturnType<typeof getRecipients>>;
 	try {
 		recipients = await getRecipients(kind);
 	} catch (err) {
