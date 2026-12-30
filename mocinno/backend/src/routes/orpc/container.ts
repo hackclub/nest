@@ -1,12 +1,11 @@
 import { mcp } from '@orpc/mcp';
 import { openapi } from '@orpc/openapi';
 import { auth } from '@/modules/orpc';
+import { type Container, containerSelectSchema } from '@/db/schema';
 import { messageOutput, withActiveContainer, withContainer } from '@/modules/orpc/container';
 import { getContainerStatus, isContainerSuspended, pveFetch, waitForTask } from '@/pve-utils';
 
 const tags = ['Container'];
-
-type Container = { node: string | null; vmid: number | null };
 
 async function changePower(container: Container, action: 'start' | 'stop' | 'reboot') {
 	const result = await pveFetch<{ data: string }>(
@@ -27,6 +26,7 @@ export default {
 				description: 'Get container information for the authenticated user'
 			})
 		)
+		.output(containerSelectSchema.omit({ ssh_keys: true }))
 		.handler(async ({ context }) => {
 			// Reading these needs ssh-keys:read, see ./ssh-keys.ts
 			const container = { ...context.container, ssh_keys: undefined };

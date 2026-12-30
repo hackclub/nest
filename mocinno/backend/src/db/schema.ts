@@ -265,7 +265,9 @@ export const containerPurgesTable = pgTable('container_purges', {
 });
 
 export const containerSelectSchema = createSelectSchema(containersTable);
+export const domainSelectSchema = createSelectSchema(domainsTable);
 
 export type Container = z.infer<typeof containerSelectSchema>;
+export type Domain = z.infer<typeof domainSelectSchema>;
 
 export * from './auth-schema';

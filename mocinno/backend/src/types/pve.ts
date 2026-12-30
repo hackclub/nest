@@ -1,286 +1,300 @@
-enum ArchType {
-	AMD64 = 'amd64',
-	ARM64 = 'arm64',
-	ARMHF = 'armhf',
-	I386 = 'i386',
-	RISCV32 = 'riscv32',
-	RISCV64 = 'riscv64'
-}
+import { z } from 'zod';
 
-enum CMode {
-	SHELL = 'shell',
-	CONSOLE = 'console',
-	TTY = 'tty'
-}
+// Proxmox sends booleans as 0 and 1
+const pveBoolean = z.union([z.boolean(), z.literal([0, 1]).transform((value) => value === 1)]);
 
-enum Lock {
-	BACKUP = 'backup',
-	CREATE = 'create',
-	DESTROYED = 'destroyed',
-	DISK = 'disk',
-	FSTRIM = 'fstrim',
-	MIGRATE = 'migrate',
-	MOUNTED = 'mounted',
-	ROLLBACK = 'rollback',
-	SNAPSHOT = 'snapshot',
-	SNAPSHOT_DELETE = 'snapshot-delete'
-}
+const runningStatus = z.enum(['stopped', 'running']);
 
-enum OSType {
-	DEBIAN = 'debian',
-	DEVUAN = 'devuan',
-	UBUNTU = 'ubuntu',
-	CENTOS = 'centos',
-	FEDORA = 'fedora',
-	OPENSUSE = 'opensuse',
-	ARCHLINUX = 'archlinux',
-	ALPINE = 'alpine',
-	GENTOO = 'gentoo',
-	NIXOS = 'nixos',
-	UNMANAGED = 'unmanaged'
-}
+const archType = z.enum(['amd64', 'arm64', 'armhf', 'i386', 'riscv32', 'riscv64']);
 
-interface FullNodeLXCConfig {
-	arch: ArchType;
-	cmode: CMode;
-	console: boolean;
-	cores: number;
-	cpulimit: number;
-	cpuunits: number;
-	debug: boolean;
-	description: string;
-	//device list is not an array and it's string entries, handle manually lmao
-	entrypoint: string;
-	env: string;
-	features: string;
-	hookscript: string;
-	hostname: string;
-	lock: Lock;
-	//lxc: Array<unknown>;
-	memory: number;
-	//mp is also not an array
-	net0: string;
-	nameserver: string;
-	onboot: boolean;
-	ostype: OSType;
-	protection: boolean;
-	rootfs: string;
-	searchdomain: string;
-	startup: string;
-	swap: number;
-	tags: string;
-	template: boolean;
-	timezone: string;
-	tty: number;
-	unprivileged: boolean;
-	//unused is also not an array
-}
+const cMode = z.enum(['shell', 'console', 'tty']);
 
-export type NodeLXCConfig = Partial<FullNodeLXCConfig>;
+const lock = z.enum([
+	'backup',
+	'create',
+	'destroyed',
+	'disk',
+	'fstrim',
+	'migrate',
+	'mounted',
+	'rollback',
+	'snapshot',
+	'snapshot-delete'
+]);
 
-interface FullNodeLXCInterface {
-	'hardware-address': string;
-	hwaddr: string;
-	'ip-addresses': Array<{
-		'ip-address': string;
-		'ip-address-type': string;
-		prefix: number;
-	}>;
-	name: string;
-	inet: string;
-	inet6: string;
-}
+const osType = z.enum([
+	'debian',
+	'devuan',
+	'ubuntu',
+	'centos',
+	'fedora',
+	'opensuse',
+	'archlinux',
+	'alpine',
+	'gentoo',
+	'nixos',
+	'unmanaged'
+]);
 
-export type NodeLXCInterfaces = Array<Partial<FullNodeLXCInterface>>;
+export const nodeLXCConfigSchema = z
+	.object({
+		arch: archType,
+		cmode: cMode,
+		console: pveBoolean,
+		cores: z.number(),
+		cpulimit: z.number(),
+		cpuunits: z.number(),
+		debug: pveBoolean,
+		description: z.string(),
+		//device list is not an array and it's string entries, handle manually lmao
+		entrypoint: z.string(),
+		env: z.string(),
+		features: z.string(),
+		hookscript: z.string(),
+		hostname: z.string(),
+		lock,
+		//lxc: z.array(z.unknown()),
+		memory: z.number(),
+		//mp is also not an array
+		net0: z.string(),
+		nameserver: z.string(),
+		onboot: pveBoolean,
+		ostype: osType,
+		protection: pveBoolean,
+		rootfs: z.string(),
+		searchdomain: z.string(),
+		startup: z.string(),
+		swap: z.number(),
+		tags: z.string(),
+		template: pveBoolean,
+		timezone: z.string(),
+		tty: z.number(),
+		unprivileged: pveBoolean
+		//unused is also not an array
+	})
+	.partial();
 
-interface FullNodeLXCStatusCurrent {
-	cpu: number;
-	cpus: number;
-	disk: number;
-	diskread: number;
-	diskwrite: number;
-	lock: string;
-	maxdisk: number;
-	maxmem: number;
-	maxswap: number;
-	mem: number;
-	name: string;
-	netin: number;
-	netout: number;
-	pressurecpusome: number;
-	pressureiofull: number;
-	pressureiosome: number;
-	pressurememoryfull: number;
-	pressurememorysome: number;
-	tags: string;
-	template: boolean;
-	uptime: number;
-	status: 'stopped' | 'running';
-}
+export type NodeLXCConfig = z.infer<typeof nodeLXCConfigSchema>;
 
-export type NodeLXCStatusCurrent = Partial<FullNodeLXCStatusCurrent>;
+export const nodeLXCInterfacesSchema = z.array(
+	z
+		.object({
+			'hardware-address': z.string(),
+			hwaddr: z.string(),
+			'ip-addresses': z.array(
+				z.object({
+					'ip-address': z.string(),
+					'ip-address-type': z.string(),
+					prefix: z.number()
+				})
+			),
+			name: z.string(),
+			inet: z.string(),
+			inet6: z.string()
+		})
+		.partial()
+);
 
-interface FullNodeLXCPending {
-	key: string;
-	delete: number;
-	pending: string;
-	value: string;
-}
+export type NodeLXCInterfaces = z.infer<typeof nodeLXCInterfacesSchema>;
 
-export type NodeLXCPending = Array<Partial<FullNodeLXCPending>>;
+export const nodeLXCStatusCurrentSchema = z
+	.object({
+		cpu: z.number(),
+		cpus: z.number(),
+		disk: z.number(),
+		diskread: z.number(),
+		diskwrite: z.number(),
+		lock: z.string(),
+		maxdisk: z.number(),
+		maxmem: z.number(),
+		maxswap: z.number(),
+		mem: z.number(),
+		name: z.string(),
+		netin: z.number(),
+		netout: z.number(),
+		pressurecpusome: z.number(),
+		pressureiofull: z.number(),
+		pressureiosome: z.number(),
+		pressurememoryfull: z.number(),
+		pressurememorysome: z.number(),
+		tags: z.string(),
+		template: pveBoolean,
+		uptime: z.number(),
+		status: runningStatus
+	})
+	.partial();
 
-interface FullNodeTaskStatus {
-	id: string;
-	node: string;
-	pid: number;
-	pstart: number;
-	starttime: number;
-	status: 'running' | 'stopped'; // not making a dedicated enum for this
-	type: string;
-	upid: string;
-	user: string;
-	exitstatus: string;
-}
+export type NodeLXCStatusCurrent = z.infer<typeof nodeLXCStatusCurrentSchema>;
 
-export type NodeTaskStatus = Partial<FullNodeTaskStatus>;
+export const nodeLXCPendingSchema = z.array(
+	z
+		.object({
+			key: z.string(),
+			delete: z.number(),
+			pending: z.string(),
+			value: z.string()
+		})
+		.partial()
+);
 
-// All types in node status are obligatory, there's other types that are all obligatory but i just blanket gave them all Partial because lazy
-export interface NodeStatus {
-	'boot-info': {
-		mode: 'efi' | 'legacy-bios';
-		secureboot: boolean;
-	};
-	cpu: number;
-	cpuinfo: {
-		cores: number;
-		cpus: number;
-		model: string;
-		sockets: number;
-	};
-	'current-kernel': {
-		machine: string;
-		release: string;
-		sysname: string;
-		version: string;
-	};
-	loadavg: [string, string, string];
-	memory: {
-		available: number;
-		free: number;
-		total: number;
-		used: number;
-	};
-	pveversion: string;
-	rootfs: {
-		avail: number;
-		free: number;
-		total: number;
-		used: number;
-	};
-	uptime: number; // Proxmox API Docs don't have any uptime property but it works so it apparently exists?
-}
+export type NodeLXCPending = z.infer<typeof nodeLXCPendingSchema>;
 
-interface FullNodeLXC {
-	status: 'stopped' | 'running';
-	vmid: number;
-	cpu: number;
-	cpus: number;
-	disk: number;
-	diskread: number;
-	diskwrite: number;
-	lock: string;
-	maxdisk: number;
-	maxmem: number;
-	maxswap: number;
-	mem: number;
-	name: string;
-	netin: number;
-	netout: number;
-	pressurecpusome: number;
-	pressureiofull: number;
-	pressureiosome: number;
-	pressurememoryfull: number;
-	pressurememorysome: number;
-	tags: string;
-	template: boolean;
-	uptime: number;
-}
+export const nodeTaskStatusSchema = z
+	.object({
+		id: z.string(),
+		node: z.string(),
+		pid: z.number(),
+		pstart: z.number(),
+		starttime: z.number(),
+		status: runningStatus,
+		type: z.string(),
+		upid: z.string(),
+		user: z.string(),
+		exitstatus: z.string()
+	})
+	.partial();
 
-export type NodeLXC = Array<Partial<FullNodeLXC>>;
+export type NodeTaskStatus = z.infer<typeof nodeTaskStatusSchema>;
 
-export interface NodeStorageStatus {
-	content: string;
-	type: string;
-	active: boolean;
-	avail: number;
-	enabled: boolean;
-	shared: boolean;
-	total: number;
-	used: number;
-}
+// All types in node status are obligatory, there's other types that are all obligatory but i just blanket gave them all partial because lazy
+export const nodeStatusSchema = z.object({
+	'boot-info': z.object({
+		mode: z.enum(['efi', 'legacy-bios']),
+		secureboot: pveBoolean
+	}),
+	cpu: z.number(),
+	cpuinfo: z.object({
+		cores: z.number(),
+		cpus: z.number(),
+		model: z.string(),
+		sockets: z.number()
+	}),
+	'current-kernel': z.object({
+		machine: z.string(),
+		release: z.string(),
+		sysname: z.string(),
+		version: z.string()
+	}),
+	loadavg: z.tuple([z.string(), z.string(), z.string()]),
+	memory: z.object({
+		available: z.number(),
+		free: z.number(),
+		total: z.number(),
+		used: z.number()
+	}),
+	pveversion: z.string(),
+	rootfs: z.object({
+		avail: z.number(),
+		free: z.number(),
+		total: z.number(),
+		used: z.number()
+	}),
+	uptime: z.number() // Proxmox API Docs don't have any uptime property but it works so it apparently exists?
+});
 
-export interface NodeTermProxy {
-	port: number;
-	ticket: string;
-	upid: string;
-	user: string;
-}
+export type NodeStatus = z.infer<typeof nodeStatusSchema>;
 
-export type NodeLXCStatusStart = string;
-export type NodeLXCStatusStop = string;
-export type NodeLXCStatusReboot = string;
-export type NodeLXCDelete = string;
-export type NodeLXCPost = string;
+export const nodeLXCSchema = z.array(
+	nodeLXCStatusCurrentSchema.extend({ vmid: z.number().optional() })
+);
+
+export type NodeLXC = z.infer<typeof nodeLXCSchema>;
+
+export const nodeStorageStatusSchema = z.object({
+	content: z.string(),
+	type: z.string(),
+	active: pveBoolean,
+	avail: z.number(),
+	enabled: pveBoolean,
+	shared: pveBoolean,
+	total: z.number(),
+	used: z.number()
+});
+
+export type NodeStorageStatus = z.infer<typeof nodeStorageStatusSchema>;
+
+export const nodeTermProxySchema = z.object({
+	port: z.number(),
+	ticket: z.string(),
+	upid: z.string(),
+	user: z.string()
+});
+
+export type NodeTermProxy = z.infer<typeof nodeTermProxySchema>;
+
+export const nodeLXCStatusStartSchema = z.string();
+export const nodeLXCStatusStopSchema = z.string();
+export const nodeLXCStatusRebootSchema = z.string();
+export const nodeLXCDeleteSchema = z.string();
+export const nodeLXCPostSchema = z.string();
+
+export type NodeLXCStatusStart = z.infer<typeof nodeLXCStatusStartSchema>;
+export type NodeLXCStatusStop = z.infer<typeof nodeLXCStatusStopSchema>;
+export type NodeLXCStatusReboot = z.infer<typeof nodeLXCStatusRebootSchema>;
+export type NodeLXCDelete = z.infer<typeof nodeLXCDeleteSchema>;
+export type NodeLXCPost = z.infer<typeof nodeLXCPostSchema>;
 
 // types are not 1:1 but i'm lazy rn
-export type NodeLXCIndex = Array<
-	Partial<FullNodeLXCConfig> & {
-		vmid: number;
-		status: 'stopped' | 'running';
-		name: string;
-		cpu: number;
-		cpus: number;
-	}
->;
+export const nodeLXCIndexSchema = z.array(
+	nodeLXCConfigSchema.extend({
+		vmid: z.number(),
+		status: runningStatus,
+		name: z.string(),
+		cpu: z.number(),
+		cpus: z.number()
+	})
+);
 
-export type Backup = {
-	format: string;
-	size: number;
-	volid: string;
-	ctime?: number;
-	encrypted?: boolean;
-	notes?: string;
-	parent?: string;
-	protected?: boolean;
-	content: string;
-	used?: number;
-	verification?: {
-		state: string;
-		upid: string;
-	};
-	vmid?: number;
-};
+export type NodeLXCIndex = z.infer<typeof nodeLXCIndexSchema>;
 
-export type BackupAttrs = {
-	format: string;
-	path: string;
-	size: number;
-	used: number;
-	notes: string;
-	protected: boolean;
-};
+export const backupSchema = z.object({
+	format: z.string(),
+	size: z.number(),
+	volid: z.string(),
+	ctime: z.number().optional(),
+	encrypted: pveBoolean.optional(),
+	notes: z.string().optional(),
+	parent: z.string().optional(),
+	protected: pveBoolean.optional(),
+	content: z.string(),
+	used: z.number().optional(),
+	verification: z
+		.object({
+			state: z.string(),
+			upid: z.string()
+		})
+		.optional(),
+	vmid: z.number().optional()
+});
 
-export type ClusterResources = Array<{
-	type: string;
-	vmid: number;
-	node: string;
-	status: string;
-	cpu?: number;
-	maxcpu?: number;
-	mem?: number;
-	maxmem?: number;
-	disk?: number;
-	maxdisk?: number;
-	netin?: number;
-	netout?: number;
-}>;
+export type Backup = z.infer<typeof backupSchema>;
+
+export const backupAttrsSchema = z.object({
+	format: z.string(),
+	path: z.string(),
+	size: z.number(),
+	used: z.number(),
+	notes: z.string(),
+	protected: pveBoolean
+});
+
+export type BackupAttrs = z.infer<typeof backupAttrsSchema>;
+
+export const clusterResourcesSchema = z.array(
+	z.object({
+		type: z.string(),
+		vmid: z.number(),
+		node: z.string(),
+		status: z.string(),
+		cpu: z.number().optional(),
+		maxcpu: z.number().optional(),
+		mem: z.number().optional(),
+		maxmem: z.number().optional(),
+		disk: z.number().optional(),
+		maxdisk: z.number().optional(),
+		netin: z.number().optional(),
+		netout: z.number().optional()
+	})
+);
+
+export type ClusterResources = z.infer<typeof clusterResourcesSchema>;

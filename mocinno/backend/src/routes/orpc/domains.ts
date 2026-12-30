@@ -7,6 +7,7 @@ import { messageOutput, withActiveContainer, withContainer } from '@/modules/orp
 import { getContainerIP } from '@/pve-utils';
 import { scheduleSatelliteSync } from '@/satellite-sync';
 import { checkDNSVerification, isWhitelisted } from '@/utils';
+import { domainSelectSchema } from '@/db/schema';
 
 const tags = ['Domains'];
 
@@ -23,6 +24,7 @@ export default {
 				description: 'Get domains for the associated container of the authenticated user'
 			})
 		)
+		.output(domainSelectSchema.array())
 		.handler(({ context }) => context.domains),
 	add: withActiveContainer
 		.meta(

@@ -8,7 +8,8 @@ export default base
 		openapi({
 			path: '/stats',
 			summary: 'Get stats about users and nodes',
-			method: 'GET'
+			method: 'GET',
+			tags: ['Generics']
 		})
 	)
 	.output(

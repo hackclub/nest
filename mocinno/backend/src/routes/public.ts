@@ -1,6 +1,6 @@
 import { route } from '@/middleware';
 import * as env from '@/env';
-import { publicRouter } from '@/routes/orpc';
+import router from '@/routes/orpc';
 import { OpenAPIGenerator } from '@orpc/openapi';
 import { ZodToJsonSchemaConverter } from '@orpc/zod';
 
@@ -13,7 +13,7 @@ const app = route.createApp();
 
 app.get('/spec.json', async (c) => {
 	return c.json(
-		await openAPIGenerator.generate(publicRouter, {
+		await openAPIGenerator.generate(router, {
 			base: {
 				info: {
 					title: 'Nest',

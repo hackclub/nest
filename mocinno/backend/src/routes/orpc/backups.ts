@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { auth } from '@/modules/orpc';
 import { messageOutput, withActiveContainer, withContainer } from '@/modules/orpc/container';
 import { getContainerBackups, getContainerStatus, pveFetch, waitForTask } from '@/pve-utils';
+import { backupSchema } from '@/types';
 
 const tags = ['Backups'];
 
@@ -20,6 +21,7 @@ export default {
 				description: 'Get backup information for the associated container of the authenticated user'
 			})
 		)
+		.output(backupSchema.array())
 		.handler(({ context }) => getContainerBackups(context.container)),
 	// Replaces everything in the container, so it's deliberately not an mcp tool
 	restore: withActiveContainer

@@ -63,130 +63,140 @@ const requireSatellite = base.middleware(async ({ context, errors, next }) => {
 
 const successOutput = z.object({ success: z.literal(true) });
 
-const router = base.meta(openapi.prefix('/internal')).router({
-	config: base
-		.use(requireLocal)
-		.meta(openapi({ method: 'POST', path: '/config' }))
-		.input(z.object({ username: z.string().nullish() }))
-		.output(
-			z.object({
-				// Empty when there's nothing to connect to
-				config: z
-					.object({
-						backend: z.literal('sshproxy'),
-						sshproxy: z.object({
-							server: z.string(),
-							port: z.number(),
-							usernamePassThrough: z.boolean(),
-							username: z.string(),
-							privateKey: z.string()
-						})
-					})
-					.partial()
+const router = base
+	.meta(openapi.prefix('/internal'))
+	.meta(
+		openapi({
+			tags: ['Internal Use'],
+			spec: (current) => ({
+				...current
 			})
-		)
-		.handler(async ({ input: { username } }) => {
-			if (!username) return { config: {} };
+		})
+	)
+	.router({
+		config: base
+			.use(requireLocal)
+			.meta(openapi({ method: 'POST', path: '/config' }))
+			.input(z.object({ username: z.string().nullish() }))
+			.output(
+				z.object({
+					// Empty when there's nothing to connect to
+					config: z
+						.object({
+							backend: z.literal('sshproxy'),
+							sshproxy: z.object({
+								server: z.string(),
+								port: z.number(),
+								usernamePassThrough: z.boolean(),
+								username: z.string(),
+								privateKey: z.string()
+							})
+						})
+						.partial()
+				})
+			)
+			.handler(async ({ input: { username } }) => {
+				if (!username) return { config: {} };
 
-			const user = await db.findContainerByUsername(username);
-			if (!user || !user.vmid) return { config: {} };
+				const user = await db.findContainerByUsername(username);
+				if (!user || !user.vmid) return { config: {} };
 
-			if (await isContainerSuspended(user)) return { config: {} };
+				if (await isContainerSuspended(user)) return { config: {} };
 
-			let ip = await getContainerIP(user, user.ip);
-			const statusRes = await getContainerStatus(user);
+				let ip = await getContainerIP(user, user.ip);
+				const statusRes = await getContainerStatus(user);
 
-			if (statusRes?.status !== 'running') {
-				try {
-					const result = await pveFetch<{ data: NodeLXCStatusStart }>(
-						`/nodes/${user.node}/lxc/${user.vmid}/status/start`,
-						'POST'
-					);
+				if (statusRes?.status !== 'running') {
+					try {
+						const result = await pveFetch<{ data: NodeLXCStatusStart }>(
+							`/nodes/${user.node}/lxc/${user.vmid}/status/start`,
+							'POST'
+						);
 
-					await waitForTask(user.node, result.data);
-					await new Promise((r) => setTimeout(r, 3000));
+						await waitForTask(user.node, result.data);
+						await new Promise((r) => setTimeout(r, 3000));
 
-					ip = await getContainerIP(user, null);
-				} catch {
-					return { config: {} };
-				}
-			}
-
-			if (!ip) return { config: {} };
-
-			return {
-				config: {
-					backend: 'sshproxy' as const,
-					sshproxy: {
-						server: ip,
-						port: 22,
-						usernamePassThrough: false,
-						username: 'root',
-						privateKey: files.BASTION_PROXY_PRIV_KEY
+						ip = await getContainerIP(user, null);
+					} catch {
+						return { config: {} };
 					}
 				}
-			};
-		}),
 
-	// Whoever terminates tls only looks at the status
-	tlsAsk: base
-		.meta(openapi({ method: 'GET', path: '/tls-ask' }))
-		.errors({ BAD_REQUEST: { message: 'Invalid domain' } })
-		.input(z.object({ domain: z.string().min(1) }))
-		.output(z.string())
-		.handler(async ({ input: { domain }, errors }) => {
-			if (domain === 'dashboard.hackclub.app') return 'OK';
+				if (!ip) return { config: {} };
 
-			if (domain.endsWith('.hackclub.app')) {
-				const parts = domain.replace('.hackclub.app', '').split('.');
-				if (parts.length > 1 && SHARDS.includes(parts[parts.length - 1]!)) parts.pop();
-				const username = parts[parts.length - 1];
+				return {
+					config: {
+						backend: 'sshproxy' as const,
+						sshproxy: {
+							server: ip,
+							port: 22,
+							usernamePassThrough: false,
+							username: 'root',
+							privateKey: files.BASTION_PROXY_PRIV_KEY
+						}
+					}
+				};
+			}),
 
-				if (!username) throw errors.BAD_REQUEST();
-				if (!(await db.findContainerByUsername(username))) throw errors.NOT_FOUND();
-				if (userHostnames(username).includes(domain)) return 'OK';
-			} else if (process.env.APP_DOMAIN && domain === process.env.APP_DOMAIN) {
+		// Whoever terminates tls only looks at the status
+		tlsAsk: base
+			.meta(openapi({ method: 'GET', path: '/tls-ask' }))
+			.errors({ BAD_REQUEST: { message: 'Invalid domain' } })
+			.input(z.object({ domain: z.string().min(1) }))
+			.output(z.string())
+			.handler(async ({ input: { domain }, errors }) => {
+				if (domain === 'dashboard.hackclub.app') return 'OK';
+
+				if (domain.endsWith('.hackclub.app')) {
+					const parts = domain.replace('.hackclub.app', '').split('.');
+					if (parts.length > 1 && SHARDS.includes(parts[parts.length - 1]!)) parts.pop();
+					const username = parts[parts.length - 1];
+
+					if (!username) throw errors.BAD_REQUEST();
+					if (!(await db.findContainerByUsername(username))) throw errors.NOT_FOUND();
+					if (userHostnames(username).includes(domain)) return 'OK';
+				} else if (process.env.APP_DOMAIN && domain === process.env.APP_DOMAIN) {
+					return 'OK';
+				}
+
+				if (!(await db.getDomainByName(domain))) throw errors.NOT_FOUND();
 				return 'OK';
-			}
+			}),
 
-			if (!(await db.getDomainByName(domain))) throw errors.NOT_FOUND();
-			return 'OK';
-		}),
-
-	sync: base
-		.use(requireSatellite)
-		.meta(openapi({ method: 'POST', path: '/sync' }))
-		.errors({ CONFLICT: {} })
-		.input(syncPayloadSchema)
-		.output(successOutput)
-		.handler(async ({ input, errors }) => {
-			try {
-				await applySatelliteSync(input);
-			} catch (err) {
-				if (!(err instanceof UnconfirmedEmptySyncError)) throw err;
-				console.error('[satellite-sync]', err.message);
-				throw errors.CONFLICT({ message: err.message });
-			}
-			return { success: true as const };
-		}),
-
-	sshEvent: base
-		.use(requireMain)
-		.meta(openapi({ method: 'POST', path: '/ssh-event' }))
-		.input(sshEventSchema)
-		.output(successOutput)
-		.handler(async ({ input: event, context: { nodes }, errors }) => {
-			if (event.kind === 'failure') {
-				await recordSshFailure(event.reason, event.at);
+		sync: base
+			.use(requireSatellite)
+			.meta(openapi({ method: 'POST', path: '/sync' }))
+			.errors({ CONFLICT: {} })
+			.input(syncPayloadSchema)
+			.output(successOutput)
+			.handler(async ({ input, errors }) => {
+				try {
+					await applySatelliteSync(input);
+				} catch (err) {
+					if (!(err instanceof UnconfirmedEmptySyncError)) throw err;
+					console.error('[satellite-sync]', err.message);
+					throw errors.CONFLICT({ message: err.message });
+				}
 				return { success: true as const };
-			}
+			}),
 
-			const container = await db.findContainerById(event.containerId);
-			if (!container?.node || !nodes.includes(container.node)) throw errors.FORBIDDEN();
+		sshEvent: base
+			.use(requireMain)
+			.meta(openapi({ method: 'POST', path: '/ssh-event' }))
+			.input(sshEventSchema)
+			.output(successOutput)
+			.handler(async ({ input: event, context: { nodes }, errors }) => {
+				if (event.kind === 'failure') {
+					await recordSshFailure(event.reason, event.at);
+					return { success: true as const };
+				}
 
-			await recordSshLogin(container.id, event.at);
-			return { success: true as const };
-		})
-});
+				const container = await db.findContainerById(event.containerId);
+				if (!container?.node || !nodes.includes(container.node)) throw errors.FORBIDDEN();
+
+				await recordSshLogin(container.id, event.at);
+				return { success: true as const };
+			})
+	});
 
 export default router;
