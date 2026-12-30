@@ -86,6 +86,11 @@ export const oauthOptions: OAuthOptions<Scope[]> = {
 		...appOrigins.map((origin) => `${origin}/api/public`)
 	],
 	scopes: [...oauthScopes.options],
+	advertisedMetadata: {
+		// Also limits what the claims parameter can request. Leaves out the profile and email claims,
+		// clients could get those without the scopes for them, or the consent page showing it
+		claims_supported: ['sub', 'iss', 'aud', 'exp', 'iat', 'sid', 'scope', 'azp']
+	},
 	allowPublicClientPrelogin: true
 };
 
