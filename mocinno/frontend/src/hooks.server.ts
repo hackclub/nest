@@ -9,6 +9,12 @@ const documentPolicyHandle: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
+const themeHandle: Handle = async ({ event, resolve }) => {
+	return resolve(event, {
+		transformPageChunk: ({ html }) => html.replace('%theme%', event.locals.user?.theme || 'system')
+	});
+};
+
 export const handleAuth: Handle = async ({ event, resolve }) => {
 	event.locals.session = null;
 	event.locals.user = null;
@@ -31,4 +37,4 @@ export const handleError = Sentry.handleErrorWithSentry();
 
 export const sentryHandle = Sentry.sentryHandle();
 
-export const handle = sequence(sentryHandle, documentPolicyHandle, handleAuth);
+export const handle = sequence(sentryHandle, documentPolicyHandle, handleAuth, themeHandle);

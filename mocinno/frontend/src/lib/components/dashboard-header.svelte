@@ -60,7 +60,7 @@
 
 		if (page.url.pathname.startsWith('/settings')) {
 			return [
-				{ label: 'Theme', href: resolve('/(authed)/settings') },
+				{ label: 'Themes', href: resolve('/(authed)/settings') },
 				{ label: 'API', href: resolve('/(authed)/settings/api') },
 				{ label: 'OAuth', href: resolve('/(authed)/settings/oauth') }
 			];
