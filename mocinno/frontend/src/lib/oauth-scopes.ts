@@ -3,7 +3,7 @@ import type { Perms } from '@mocinno/backend/permissions';
 type StandardScope = 'openid' | 'profile' | 'email' | 'offline_access';
 
 // Typed against the backend's permissions so a new one can't be added without a description
-const descriptions: Record<StandardScope | Perms, string> = {
+export const descriptions: Record<StandardScope | Perms, string> = {
 	openid: 'Confirm your identity',
 	profile: 'View your name and profile picture',
 	email: 'View your email address',

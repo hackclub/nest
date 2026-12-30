@@ -8,7 +8,8 @@ import { isAPIError } from 'better-auth/api';
 import { createDpopReplayStore, verifyAccessTokenRequest } from 'better-auth/oauth2';
 import { z } from 'zod';
 import { appOriginForRequest, auth as authServer } from '@/modules/auth';
-import { type Perms, perms } from '@/modules/auth/permissions';
+import { isOAuthClientActive } from '@/modules/auth/clients';
+import { flattenPerms, type Perms, perms } from '@/modules/auth/permissions';
 
 export type { Perms };
 
@@ -56,15 +57,9 @@ async function resolveApiKey(key: string, resHeaders?: Headers): Promise<Princip
 		throw new ORPCError('UNAUTHORIZED', { message: 'Invalid api key' });
 	}
 
-	const permissions = (result.key.permissions ?? {}) as Record<string, string[]>;
-
 	return {
 		user: await findUser(result.key.referenceId),
-		perms: new Set(
-			Object.entries(permissions).flatMap(([resource, actions]) =>
-				actions.map((action) => `${resource}:${action}`)
-			)
-		),
+		perms: new Set(flattenPerms(result.key.permissions)),
 		credential: { type: 'api-key', id: result.key.id }
 	};
 }
@@ -105,6 +100,10 @@ async function resolveAccessToken(
 			throw new ORPCError('UNAUTHORIZED', { message: 'Invalid access token' });
 		}
 		throw error;
+	}
+
+	if (!(await isOAuthClientActive(claims.azp as string))) {
+		throw new ORPCError('UNAUTHORIZED', { message: 'This OAuth client was disabled or removed' });
 	}
 
 	return {

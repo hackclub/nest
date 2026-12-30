@@ -1,7 +1,3 @@
-<script lang="ts" module>
-	export type { reasonSnippet };
-</script>
-
 <script lang="ts">
 	import { getFlash } from 'sveltekit-flash-message';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -65,11 +61,6 @@
 		}
 	};
 </script>
-
-{#snippet reasonSnippet({ reason }: { reason: string })}
-	<span class="max-w-4xl text-sm wrap-break-word whitespace-normal">{reason}</span>
-{/snippet}
-
 {#if status === 'pending'}
 	<Button
 		onclick={() => {

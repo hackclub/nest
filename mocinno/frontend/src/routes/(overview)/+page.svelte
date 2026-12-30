@@ -197,9 +197,7 @@
 				<pre
 					class="hidden text-xs whitespace-pre-wrap transition-all duration-300 sm:block xl:text-sm"
 				>
-{loading
-		? 'Loading system info...'
-		: `
+{`
  __________________    ${sysInfo.hostname}
 < Welcome to Nest! >   -----------
  ------------------    OS: ${sysInfo.os}
@@ -217,6 +215,6 @@
 			{/if}
 		</div>
 	</section>
-	<Info stats={data.stats} />
-	<Showcase stats={data.stats} projects={await getProjects(true)} />
+	<Info stats={data.stats ?? null} />
+	<Showcase stats={data.stats ?? null} projects={await getProjects(true)} />
 </div>

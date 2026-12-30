@@ -1,4 +1,5 @@
 import { TRPCError } from '@trpc/server';
+import { isAPIError } from 'better-auth/api';
 import { auth } from '@/modules/auth';
 
 interface DispatchContext {
@@ -16,6 +17,28 @@ const statusToCode: Record<number, TRPCError['code']> = {
 	422: 'UNPROCESSABLE_CONTENT',
 	429: 'TOO_MANY_REQUESTS'
 };
+
+function toTRPCError(status: number, body: unknown) {
+	const error = body as { message?: string; error_description?: string } | null | undefined;
+	return new TRPCError({
+		code: statusToCode[status] ?? 'INTERNAL_SERVER_ERROR',
+		message: error?.message ?? error?.error_description ?? 'Authentication request failed'
+	});
+}
+
+/**
+ * Runs an auth.api call, turning better-auth's errors into tRPC ones.
+ *
+ * Only for reads and server-only features, everything else should use dispatchAuth.
+ */
+export async function callAuthApi<T>(call: () => Promise<T>): Promise<T> {
+	try {
+		return await call();
+	} catch (error) {
+		if (isAPIError(error)) throw toTRPCError(error.statusCode, error.body);
+		throw error;
+	}
+}
 
 /**
  * POSTs to a better-auth endpoint from inside a tRPC procedure.
@@ -50,13 +73,7 @@ export async function dispatchAuth<T>(
 
 	const data = await response.json().catch(() => null);
 
-	if (!response.ok) {
-		const error = data as { message?: string; error_description?: string } | null;
-		throw new TRPCError({
-			code: statusToCode[response.status] ?? 'INTERNAL_SERVER_ERROR',
-			message: error?.message ?? error?.error_description ?? 'Authentication request failed'
-		});
-	}
+	if (!response.ok) throw toTRPCError(response.status, data);
 
 	return data as T;
 }

@@ -1,7 +1,7 @@
 import ApprovedEmail from '@email/approved';
 import ApprovedShardEmail from '@email/approved-shard';
 import RejectedEmail from '@email/rejected';
-import { count, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { render } from 'react-email';
 import { z } from 'zod';
 import { applicationReviewSchema } from '@/application-review';
@@ -905,7 +905,92 @@ const adminRouter = router({
 		await db.delete(schema.invitesTable).where(eq(schema.invitesTable.code, input.code));
 
 		return { success: true, message: 'Invite deleted' };
-	})
+	}),
+	getOAuthClients: adminProcedure
+		.input(
+			z.object({
+				query: z.string().optional(),
+				page: z.number().min(1).optional().default(1),
+				limit: z.number().optional().default(10)
+			})
+		)
+		.query(async ({ input }) => {
+			const { oauthClient, oauthConsent, user } = schema;
+			const queryLike = `%${input.query || ''}%`;
+			const matches = or(
+				ilike(oauthClient.name, queryLike),
+				ilike(oauthClient.clientId, queryLike),
+				ilike(user.email, queryLike),
+				ilike(sql`array_to_string(${oauthClient.redirectUris}, ' ')`, queryLike)
+			);
+
+			const [clients, [total]] = await Promise.all([
+				// Lists its columns so the client secret's hash is never sent
+				db
+					.select({
+						clientId: oauthClient.clientId,
+						name: oauthClient.name,
+						uri: oauthClient.uri,
+						redirectUris: oauthClient.redirectUris,
+						scopes: oauthClient.scopes,
+						disabled: oauthClient.disabled,
+						public: sql<boolean>`${oauthClient.tokenEndpointAuthMethod} is not distinct from 'none'`,
+						// Registered by a client id metadata document, comes back on its next login if deleted
+						selfRegistered: sql<boolean>`${oauthClient.clientDiscoveryId} is not null`,
+						createdAt: oauthClient.createdAt,
+						ownerEmail: user.email,
+						users: db.$count(oauthConsent, eq(oauthConsent.clientId, oauthClient.clientId))
+					})
+					.from(oauthClient)
+					.leftJoin(user, eq(user.id, oauthClient.userId))
+					.where(matches)
+					.orderBy(desc(oauthClient.createdAt), oauthClient.clientId)
+					.limit(input.limit)
+					.offset((input.page - 1) * input.limit),
+				db
+					.select({ value: count() })
+					.from(oauthClient)
+					.leftJoin(user, eq(user.id, oauthClient.userId))
+					.where(matches)
+			]);
+
+			const totalClients = Number(total?.value ?? 0);
+
+			return {
+				data: clients,
+				count: totalClients,
+				pageCount: Math.max(1, Math.ceil(totalClients / input.limit))
+			};
+		}),
+	setOAuthClientDisabled: adminProcedure
+		.input(z.object({ clientId: z.string(), disabled: z.boolean() }))
+		.mutation(async ({ input }) => {
+			const [client] = await db
+				.update(schema.oauthClient)
+				.set({ disabled: input.disabled, updatedAt: new Date() })
+				.where(eq(schema.oauthClient.clientId, input.clientId))
+				.returning({ name: schema.oauthClient.name });
+
+			if (!client) return { success: false, message: 'OAuth client not found' };
+
+			return {
+				success: true,
+				message: `${client.name ?? input.clientId} ${input.disabled ? 'disabled' : 'enabled'}`
+			};
+		}),
+	// Its tokens and consents are deleted along with it
+	deleteOAuthClient: adminProcedure
+		.input(z.object({ clientId: z.string() }))
+		.mutation(async ({ input }) => {
+			const [client] = await db
+				.delete(schema.oauthClient)
+				.where(eq(schema.oauthClient.clientId, input.clientId))
+				.returning({ name: schema.oauthClient.name });
+
+			if (!client) return { success: false, message: 'OAuth client not found' };
+
+			return { success: true, message: `${client.name ?? input.clientId} deleted` };
+		})
 });
 
 export default adminRouter;

@@ -20,7 +20,7 @@ import {
 import { isContainerSuspended } from '@/pve-utils'; // if you need to regenerate auth schema you'll have to comment this out - Laura
 import { recordWebVisit } from '@/web-activity';
 import { noMcpRefreshTokens } from './mcp-refresh-tokens';
-import { perms } from './permissions';
+import { oauthScopes } from './permissions';
 import { additionalUserFields } from './profile-policy';
 
 // better-auth 1.7 moved generic oauth callbacks to /callback/:id, keep the
@@ -85,7 +85,7 @@ export const oauthOptions: OAuthOptions<Scope[]> = {
 		...appOrigins.map((origin) => `${origin}/api/mcp`),
 		...appOrigins.map((origin) => `${origin}/api/public`)
 	],
-	scopes: ['openid', 'profile', 'email', 'offline_access', ...perms.options],
+	scopes: [...oauthScopes.options],
 	allowPublicClientPrelogin: true
 };
 
@@ -94,7 +94,9 @@ export const auth = betterAuth({
 	disabledPaths: ['/token'],
 	baseURL: {
 		allowedHosts: appHosts,
-		protocol: appProtocol
+		protocol: appProtocol,
+		// auth.api calls without headers (api key create, update and verify) throw without this
+		fallback: `${appProtocol}://${APP_DOMAIN || appHosts[0]}`
 	},
 	database: drizzleAdapter(db, {
 		provider: 'pg',
@@ -121,8 +123,14 @@ export const auth = betterAuth({
 	plugins: [
 		apiKey({
 			defaultPrefix: 'nest',
+			rateLimit: {
+				enabled: true,
+				maxRequests: 600
+			},
 			keyExpiration: {
-				defaultExpiresIn: 604800 // 7 days in seconds
+				defaultExpiresIn: null,
+				minExpiresIn: 7,
+				maxExpiresIn: 365
 			}
 		}),
 		genericOAuth({
@@ -276,7 +284,7 @@ export const auth = betterAuth({
 
 					const reviewerApplications = await db.query.applicationsTable.findMany({
 						where: {
-							reviewed_by: ctx.context.newSession!.user.email
+							reviewed_by: ctx.context.newSession.user.email
 						}
 					});
 

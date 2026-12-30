@@ -4,6 +4,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { getMcpToolMeta, McpRegistrar } from '@orpc/mcp';
 import { ORPCError, onError } from '@orpc/server';
 import type { JWTPayload } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import {
 	createDpopReplayStore,
 	isInsufficientScopeError,
@@ -14,6 +15,7 @@ import {
 import type { HeadersInit } from 'bun';
 import type { Context } from 'hono';
 import { appOriginForRequest, appOrigins, auth } from '@/modules/auth';
+import { isOAuthClientActive } from '@/modules/auth/clients';
 import type { Principal } from '@/modules/orpc';
 import { publicRouter } from '@/routes/orpc';
 
@@ -97,6 +99,13 @@ app.all('/', async (c: Context) => {
 		} catch (error) {
 			console.error('Error verifying access token:', error);
 			return toChallengeResponse(error, resource);
+		}
+
+		if (!(await isOAuthClientActive(accessTokenClaims.azp as string))) {
+			return toChallengeResponse(
+				new APIError('UNAUTHORIZED', { message: 'This OAuth client was disabled or removed' }),
+				resource
+			);
 		}
 
 		let user: typeof auth.$Infer.Session.user | null;

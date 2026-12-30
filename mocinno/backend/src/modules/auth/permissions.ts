@@ -16,6 +16,31 @@ export const perms = z.enum([
 
 export type Perms = z.infer<typeof perms>;
 
+export const oauthScopes = z.enum([
+	'openid',
+	'profile',
+	'email',
+	'offline_access',
+	...perms.options
+]);
+
+/** ['containers:read'] to { containers: ['read'] } */
+export function groupPerms(list: Perms[]): Record<string, string[]> {
+	const grouped: Record<string, string[]> = {};
+	for (const perm of new Set(list)) {
+		const [resource, action] = perm.split(':') as [string, string];
+		grouped[resource] = [...(grouped[resource] ?? []), action];
+	}
+	return grouped;
+}
+
+/** { containers: ['read'] } to ['containers:read'] */
+export function flattenPerms(grouped: Record<string, string[]> | null | undefined): string[] {
+	return Object.entries(grouped ?? {}).flatMap(([resource, actions]) =>
+		actions.map((action) => `${resource}:${action}`)
+	);
+}
+
 // The ones used by procedures with mcp.tool meta in routes/orpc, advertised to mcp clients
 export const mcpPerms: Perms[] = [
 	'containers:read',

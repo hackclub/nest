@@ -50,6 +50,7 @@
 							{ label: 'Lifecycle', href: resolve('/(authed)/admin/lifecycle') },
 							{ label: 'Usage', href: resolve('/(authed)/admin/usage') },
 							{ label: 'Projects', href: resolve('/(authed)/admin/projects') },
+							{ label: 'OAuth', href: resolve('/(authed)/admin/oauth') },
 							{ label: 'Health', href: resolve('/(authed)/admin/health') }
 						]
 					: []),
