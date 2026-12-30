@@ -2,7 +2,7 @@ import { createMcpHonoApp } from '@modelcontextprotocol/hono';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { appOriginForRequest, appOrigins, auth } from '@/modules/auth';
 import type { Principal } from '@/modules/orpc';
-import router from '@/routes/orpc';
+import { publicRouter } from '@/routes/orpc';
 import { getMcpToolMeta, McpRegistrar } from '@orpc/mcp';
 import { onError, ORPCError } from '@orpc/server';
 import type { Context } from 'hono';
@@ -36,7 +36,7 @@ function toChallengeResponse(
 	);
 }
 
-const registrar = new McpRegistrar(router, {
+const registrar = new McpRegistrar(publicRouter, {
 	// The router is shared with the public api, only procedures that opt in become tools
 	filter: (procedure) => getMcpToolMeta(procedure) !== undefined,
 	clientInterceptors: [

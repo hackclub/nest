@@ -1,58 +1,25 @@
 import { route } from '@/middleware';
 import * as env from '@/env';
-import router from '@/routes/orpc';
+import { publicRouter } from '@/routes/orpc';
 import { OpenAPIGenerator } from '@orpc/openapi';
-import { OpenAPIHandler } from '@orpc/openapi/fetch';
-import { onError, ORPCError } from '@orpc/server';
-import {
-	CORSHandlerPlugin,
-	RequestHeadersHandlerPlugin,
-	ResponseHeadersHandlerPlugin
-} from '@orpc/server/plugins';
 import { ZodToJsonSchemaConverter } from '@orpc/zod';
-
-const openAPIHandler = new OpenAPIHandler(router, {
-	plugins: [
-		new RequestHeadersHandlerPlugin(),
-		new ResponseHeadersHandlerPlugin(),
-		new CORSHandlerPlugin()
-	],
-	clientInterceptors: [
-		// Unexpected errors reach the client as a plain 500, so log them here
-		onError((error) => {
-			if (!(error instanceof ORPCError)) console.error('Error in public api:', error);
-		})
-	]
-});
 
 const openAPIGenerator = new OpenAPIGenerator({
 	converters: [new ZodToJsonSchemaConverter()]
 });
 
+// Only the docs, the api itself is served by the default handler in routes/index.ts
 const app = route.createApp();
-
-app.use('/*', async (c, next) => {
-	const { matched, response } = await openAPIHandler.handle(c.req.raw, {
-		prefix: '/api/public',
-		context: { request: c.req.raw }
-	});
-
-	if (matched) {
-		return c.newResponse(response.body, response);
-	}
-
-	await next();
-});
 
 app.get('/spec.json', async (c) => {
 	return c.json(
-		await openAPIGenerator.generate(router, {
+		await openAPIGenerator.generate(publicRouter, {
 			base: {
 				info: {
 					title: 'Nest',
 					version: '1.0.0'
 				},
-				servers: [{ url: `${env.APP_SECURE ? 'https' : 'http'}://${env.APP_DOMAIN}/api/public` }],
+				servers: [{ url: `${env.APP_SECURE ? 'https' : 'http'}://${env.APP_DOMAIN}/api` }],
 				security: [],
 				components: {
 					securitySchemes: {

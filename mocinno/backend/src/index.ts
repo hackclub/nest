@@ -57,7 +57,9 @@ if (env.NEST_ROLE === 'main') {
 	scheduleSatelliteSync();
 	Bun.cron('*/5 * * * *', scheduleSatelliteSync);
 } else {
-	app.route('/api/internal', (await import('@/routes/internal')).default);
+	// Not @/routes, it needs better-auth, which only main is configured for
+	const { serveRouter } = await import('@/modules/orpc/handler');
+	app.use('/api/*', serveRouter((await import('@/routes/orpc/internal')).default));
 }
 
 process.on('uncaughtException', (error) => {

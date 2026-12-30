@@ -3,11 +3,12 @@ import { auth } from '@/modules/auth';
 import { trpcServer } from '@hono/trpc-server';
 
 import publicRoutes from './public';
-import internalRoutes from './internal';
 import mcpRoutes from './mcp';
 import termRoutes from './term';
 
 import { appRouter } from './trpc';
+import router from './orpc';
+import { serveRouter } from '@/modules/orpc/handler';
 
 const app = route.createApp().basePath('/api');
 
@@ -56,8 +57,10 @@ app.use(
 );
 
 app.route('/public', publicRoutes);
-app.route('/internal', internalRoutes);
 app.route('/mcp', mcpRoutes);
 app.route('/term', termRoutes);
+
+// Everything not defined above
+app.use('/*', serveRouter(router));
 
 export default app;
