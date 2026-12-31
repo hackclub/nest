@@ -1,12 +1,12 @@
-import { route, type userVariables } from '@/middleware';
 import { upgradeWebSocket } from '@hono/bun';
 import type { Context } from 'hono';
+import { type ClientChannel, Client as SSHClient } from 'ssh2';
 import { z } from 'zod';
-import { db, schema } from '@/db';
+import { db, type schema } from '@/db';
 import * as files from '@/files';
-import { Client as SSHClient, type ClientChannel } from 'ssh2';
-import { recordSshFailure, recordSshLogin } from '@/ssh-activity';
+import { route, type userVariables } from '@/middleware';
 import { appOrigins } from '@/modules/auth';
+import { recordSshFailure, recordSshLogin } from '@/ssh-activity';
 
 const app = route.createApp();
 
@@ -38,7 +38,7 @@ app.get(
 		let id: number;
 
 		return {
-			onOpen: async (event, ws) => {
+			onOpen: async (_event, ws) => {
 				if (!idString) {
 					ws.close(1008, 'Container ID is required.\n');
 					return;

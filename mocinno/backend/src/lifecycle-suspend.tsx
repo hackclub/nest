@@ -1,10 +1,9 @@
+import SuspendedEmail, { subject as suspendedSubject } from '@email/suspended';
 import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import { render } from 'react-email';
-
 import { db, schema } from '@/db';
 import { findContainerById } from '@/db-helpers';
 import { SMTP_FROM } from '@/env';
-import { getBackfillStatus, getSyncError, syncShips } from '@/unified-sync';
 import { getSuspensionState, pendingSuspensionEmails } from '@/lifecycle';
 import {
 	NEVER_SHIPPED_REASON,
@@ -20,7 +19,7 @@ import {
 	suspendContainer,
 	unsuspendContainer
 } from '@/pve-utils';
-import SuspendedEmail, { subject as suspendedSubject } from '@email/suspended';
+import { getBackfillStatus, getSyncError, syncShips } from '@/unified-sync';
 
 const SUSPEND_DELAY_MS = 1000;
 const NEVER_SHIPPED_DESCRIPTION = `suspend: ${NEVER_SHIPPED_SUSPENSION}`;

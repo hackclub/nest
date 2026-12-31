@@ -1,34 +1,17 @@
-import { router } from '@/modules/trpc';
-import {
-	adminProcedure,
-	reviewerProcedure,
-	superadminProcedure,
-	viewerProcedure
-} from '@/modules/trpc';
-
+import ApprovedEmail from '@email/approved';
+import ApprovedShardEmail from '@email/approved-shard';
+import RejectedEmail from '@email/rejected';
+import { count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { render } from 'react-email';
 import { z } from 'zod';
+import { applicationReviewSchema } from '@/application-review';
+import { getUnfinishedPurges, purgeContainer } from '@/container-purge';
+import { getContainerUsage } from '@/container-usage';
 import { db, schema } from '@/db';
-import { eq, or, inArray, sql, ilike, count } from 'drizzle-orm';
-import { ROOTFS, OS_TEMPLATE, SMTP_FROM, APP_DOMAIN } from '@/env';
-import { CONFIG, BASTION_PROXY_PUB_KEY } from '@/files';
-import {
-	getContainerStatus,
-	getNextNode,
-	getNextVmid,
-	getNodeStats,
-	getSuspendedCountsByNode,
-	isContainerSuspended,
-	pveFetch,
-	suspendContainer,
-	unsuspendContainer,
-	waitForTask
-} from '@/pve-utils';
 import * as dbHelpers from '@/db-helpers';
-import { buildNet0, ipv6ForVmid, syncContainerNetwork } from '@/network';
-import type { NodeLXCDelete, NodeLXCPost } from '@/types';
-import transporter from '@/mail';
-import { getUnifiedStats } from '@/unified';
 import { getEngagementStats } from '@/engagement';
+import { APP_DOMAIN, OS_TEMPLATE, ROOTFS, SMTP_FROM } from '@/env';
+import { BASTION_PROXY_PUB_KEY, CONFIG } from '@/files';
 import { getLifecycleLists } from '@/lifecycle';
 import { LIFECYCLE_EMAIL_KINDS } from '@/lifecycle-lists';
 import {
@@ -48,14 +31,31 @@ import {
 	startLifecycleSuspensions,
 	withContainerLock
 } from '@/lifecycle-suspend';
-import { getContainerUsage } from '@/container-usage';
-import { render } from 'react-email';
-import ApprovedEmail from '@email/approved';
-import ApprovedShardEmail from '@email/approved-shard';
-import RejectedEmail from '@email/rejected';
-import { applicationReviewSchema } from '@/application-review';
+import transporter from '@/mail';
+import {
+	adminProcedure,
+	reviewerProcedure,
+	router,
+	superadminProcedure,
+	viewerProcedure
+} from '@/modules/trpc';
+import { buildNet0, ipv6ForVmid, syncContainerNetwork } from '@/network';
+import {
+	getContainerStatus,
+	getNextNode,
+	getNextVmid,
+	getNodeStats,
+	getSuspendedCountsByNode,
+	isContainerSuspended,
+	pveFetch,
+	suspendContainer,
+	unsuspendContainer,
+	waitForTask
+} from '@/pve-utils';
 import { scheduleSatelliteSync } from '@/satellite-sync';
-import { getUnfinishedPurges, purgeContainer } from '@/container-purge';
+import type { NodeLXCDelete, NodeLXCPost } from '@/types';
+import { getUnifiedStats } from '@/unified';
+
 const { randomBytes } = await import('node:crypto');
 
 let nodeStats:
@@ -676,7 +676,7 @@ const adminRouter = router({
 					}
 				});
 
-				if (!container || !container.vmid) {
+				if (!container?.vmid) {
 					return { success: false, message: 'Container not found' };
 				}
 
@@ -905,7 +905,92 @@ const adminRouter = router({
 		await db.delete(schema.invitesTable).where(eq(schema.invitesTable.code, input.code));
 
 		return { success: true, message: 'Invite deleted' };
-	})
+	}),
+	getOAuthClients: adminProcedure
+		.input(
+			z.object({
+				query: z.string().optional(),
+				page: z.number().min(1).optional().default(1),
+				limit: z.number().optional().default(10)
+			})
+		)
+		.query(async ({ input }) => {
+			const { oauthClient, oauthConsent, user } = schema;
+			const queryLike = `%${input.query || ''}%`;
+			const matches = or(
+				ilike(oauthClient.name, queryLike),
+				ilike(oauthClient.clientId, queryLike),
+				ilike(user.email, queryLike),
+				ilike(sql`array_to_string(${oauthClient.redirectUris}, ' ')`, queryLike)
+			);
+
+			const [clients, [total]] = await Promise.all([
+				// Lists its columns so the client secret's hash is never sent
+				db
+					.select({
+						clientId: oauthClient.clientId,
+						name: oauthClient.name,
+						uri: oauthClient.uri,
+						redirectUris: oauthClient.redirectUris,
+						scopes: oauthClient.scopes,
+						disabled: oauthClient.disabled,
+						public: sql<boolean>`${oauthClient.tokenEndpointAuthMethod} is not distinct from 'none'`,
+						// Registered by a client id metadata document, comes back on its next login if deleted
+						selfRegistered: sql<boolean>`${oauthClient.clientDiscoveryId} is not null`,
+						createdAt: oauthClient.createdAt,
+						ownerEmail: user.email,
+						users: db.$count(oauthConsent, eq(oauthConsent.clientId, oauthClient.clientId))
+					})
+					.from(oauthClient)
+					.leftJoin(user, eq(user.id, oauthClient.userId))
+					.where(matches)
+					.orderBy(desc(oauthClient.createdAt), oauthClient.clientId)
+					.limit(input.limit)
+					.offset((input.page - 1) * input.limit),
+				db
+					.select({ value: count() })
+					.from(oauthClient)
+					.leftJoin(user, eq(user.id, oauthClient.userId))
+					.where(matches)
+			]);
+
+			const totalClients = Number(total?.value ?? 0);
+
+			return {
+				data: clients,
+				count: totalClients,
+				pageCount: Math.max(1, Math.ceil(totalClients / input.limit))
+			};
+		}),
+	setOAuthClientDisabled: adminProcedure
+		.input(z.object({ clientId: z.string(), disabled: z.boolean() }))
+		.mutation(async ({ input }) => {
+			const [client] = await db
+				.update(schema.oauthClient)
+				.set({ disabled: input.disabled, updatedAt: new Date() })
+				.where(eq(schema.oauthClient.clientId, input.clientId))
+				.returning({ name: schema.oauthClient.name });
+
+			if (!client) return { success: false, message: 'OAuth client not found' };
+
+			return {
+				success: true,
+				message: `${client.name ?? input.clientId} ${input.disabled ? 'disabled' : 'enabled'}`
+			};
+		}),
+	// Its tokens and consents are deleted along with it
+	deleteOAuthClient: adminProcedure
+		.input(z.object({ clientId: z.string() }))
+		.mutation(async ({ input }) => {
+			const [client] = await db
+				.delete(schema.oauthClient)
+				.where(eq(schema.oauthClient.clientId, input.clientId))
+				.returning({ name: schema.oauthClient.name });
+
+			if (!client) return { success: false, message: 'OAuth client not found' };
+
+			return { success: true, message: `${client.name ?? input.clientId} deleted` };
+		})
 });
 
 export default adminRouter;

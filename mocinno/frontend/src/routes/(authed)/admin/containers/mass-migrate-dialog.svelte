@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { getFlash } from 'sveltekit-flash-message';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
-	import { getFlash } from 'sveltekit-flash-message';
-	import { page } from '$app/state';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import trpc, { type RouterOutput } from '#lib/trpc.js';
+	import { page } from '$app/state';
 
 	let { onFinished }: { onFinished?: () => void } = $props();
 
@@ -82,7 +82,9 @@
 				<div class="flex justify-between text-sm">
 					<span>
 						{job.from} → {job.to}
-						{#if job.current}· migrating {job.current}{/if}
+						{#if job.current}
+							· migrating {job.current}
+						{/if}
 					</span>
 					<span>{job.done}/{job.total}</span>
 				</div>
@@ -139,7 +141,9 @@
 						Cancel
 					</Dialog.Close>
 					<Button type="submit" disabled={starting || !from || !to || from === to || count < 1}>
-						{#if starting}<Spinner />{/if}
+						{#if starting}
+							<Spinner />
+						{/if}
 						Migrate
 					</Button>
 				</Dialog.Footer>

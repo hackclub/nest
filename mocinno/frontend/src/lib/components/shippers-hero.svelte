@@ -1,6 +1,6 @@
 <script lang="ts">
-	import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
 	import TrendingDownIcon from '@lucide/svelte/icons/trending-down';
+	import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
 
 	type Point = { start: string; end: string; recent: number; stale: number; none: number };
 
@@ -25,7 +25,8 @@
 		const [y, m, d] = s.split('-').map(Number);
 		return new Date(y, m - 1, d);
 	};
-	const shortDate = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+	const shortDate = (d: Date) =>
+		d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 	const baselineLabel = $derived(baseline ? shortDate(new Date(baseline.end)) : '');
 
 	let WIDTH = $state(280);
@@ -35,10 +36,11 @@
 	const max = $derived(Math.max(1, ...trend.map((p) => p.recent)));
 	const min = $derived(Math.min(...trend.map((p) => p.recent), max));
 	const x = (i: number) => PAD + (i / Math.max(1, trend.length - 1)) * (WIDTH - PAD * 2);
-	const y = (v: number) =>
-		PAD + (1 - (v - min) / Math.max(1, max - min)) * (HEIGHT - PAD * 2);
+	const y = (v: number) => PAD + (1 - (v - min) / Math.max(1, max - min)) * (HEIGHT - PAD * 2);
 
-	const line = $derived(trend.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(p.recent)}`).join(''));
+	const line = $derived(
+		trend.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(p.recent)}`).join('')
+	);
 
 	let hovered = $state<number | null>(null);
 	const focus = $derived(hovered ?? trend.length - 1);
@@ -51,7 +53,9 @@
 	}
 </script>
 
-<div class="shippers-hero flex flex-col gap-6 rounded-md border border-border p-6 md:flex-row md:items-end">
+<div
+	class="shippers-hero flex flex-col gap-6 rounded-md border border-border p-6 md:flex-row md:items-end"
+>
 	<div class="flex flex-1 flex-col gap-1">
 		<h3 class="text-sm font-medium text-muted-foreground">
 			Nest users who shipped in the last 90 days

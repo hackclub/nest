@@ -1,9 +1,8 @@
-import { resolve } from 'node:dns/promises';
 import * as crypto from 'node:crypto';
-import reservedUsernames from '@/reservedUsernames';
-import { CONFIG } from '@/files';
-
+import { resolve } from 'node:dns/promises';
 import * as dbHelpers from '@/db-helpers';
+import { CONFIG } from '@/files';
+import reservedUsernames from '@/reservedUsernames';
 
 const USERNAME_PATTERN = /^[a-z][a-z0-9_-]{1,30}[a-z0-9]$/;
 

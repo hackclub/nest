@@ -1,9 +1,9 @@
 <script lang="ts">
+	import { getFlash } from 'sveltekit-flash-message';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import { getFlash } from 'sveltekit-flash-message';
-	import { page } from '$app/state';
 	import trpc from '#lib/trpc.js';
+	import { page } from '$app/state';
 
 	let { pending, onFinished }: { pending: number; onFinished: () => void } = $props();
 
@@ -25,6 +25,8 @@
 </script>
 
 <Button variant="outline" disabled={working} onclick={retry}>
-	{#if working}<Spinner />{/if}
+	{#if working}
+		<Spinner />
+	{/if}
 	Retry {pending.toLocaleString()} emails
 </Button>

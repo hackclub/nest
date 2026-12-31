@@ -1,9 +1,9 @@
-import type { PageServerLoad, Actions } from './$types.js';
 import { fail } from '@sveltejs/kit';
-import { superValidate, message, setError } from 'sveltekit-superforms';
-import { formSchema } from './schema';
-import trpc from '#lib/server/trpc.js';
+import { message, setError, superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
+import trpc from '#lib/server/trpc.js';
+import type { Actions, PageServerLoad } from './$types.js';
+import { formSchema } from './schema';
 
 export const load: PageServerLoad = async () => {
 	const invites = await trpc.admin.getInvites.query({

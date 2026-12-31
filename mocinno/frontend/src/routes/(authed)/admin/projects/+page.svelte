@@ -1,11 +1,11 @@
 <script lang="ts">
-	import Head from '#lib/components/head.svelte';
-	import trpc from '#lib/trpc.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
-	import AdminTable from '#lib/components/tables/admin-table.svelte';
-	import ParticipationChart from '#lib/components/project-participation-chart.svelte';
-	import { columns } from '#lib/components/tables/projects-table.js';
 	import type { PaginationState } from '@tanstack/table-core';
+	import Head from '#lib/components/head.svelte';
+	import ParticipationChart from '#lib/components/project-participation-chart.svelte';
+	import AdminTable from '#lib/components/tables/admin-table.svelte';
+	import { columns } from '#lib/components/tables/projects-table.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
+	import trpc from '#lib/trpc.js';
 
 	let { data } = $props();
 
@@ -75,9 +75,9 @@
 			<h4 class="text-sm font-medium text-muted-foreground">Added last 7 days</h4>
 			<p class="text-xl font-bold">
 				{stats.addedLast7Days}
-				<span class="text-sm font-normal text-muted-foreground"
-					>/ {stats.addedLast30Days} in 30d</span
-				>
+				<span class="text-sm font-normal text-muted-foreground">
+					/ {stats.addedLast30Days} in 30d
+				</span>
 			</p>
 		</div>
 	</div>

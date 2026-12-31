@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Head from '#lib/components/head.svelte';
-	import EngagementFunnel from '#lib/components/engagement-funnel.svelte';
 	import ActivityChart from '#lib/components/activity-chart.svelte';
 	import ApplicationsChart from '#lib/components/applications-chart.svelte';
+	import EngagementFunnel from '#lib/components/engagement-funnel.svelte';
+	import Head from '#lib/components/head.svelte';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 
 	let { data } = $props();
@@ -48,9 +48,8 @@
 <div class="flex flex-1 flex-col gap-4">
 	<h2 class="text-2xl font-bold tracking-tight">Engagement</h2>
 	<p class="mt-1 text-muted-foreground">
-		Who's using Nest: SSH through the bastion, or the dashboard while signed in<br />Updated {ago(
-			stats.generatedAt
-		)}
+		Who's using Nest: SSH through the bastion, or the dashboard while signed in<br>Updated
+		{ago(stats.generatedAt)}
 	</p>
 	<Separator class="my-4" />
 

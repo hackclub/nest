@@ -1,12 +1,12 @@
 <script lang="ts">
+	import type { PaginationState } from '@tanstack/table-core';
 	import Head from '#lib/components/head.svelte';
-	import trpc from '#lib/trpc.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import AdminTable from '#lib/components/tables/admin-table.svelte';
 	import { columns } from '#lib/components/tables/applications-table.js';
-	import type { PaginationState } from '@tanstack/table-core';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
+	import trpc from '#lib/trpc.js';
 
 	let { data } = $props();
 
@@ -63,9 +63,7 @@
 				}
 			}
 		/>
-		<Label for="pending-only">
-			Only show pending ({applicationsList.pending.length})
-		</Label>
+		<Label for="pending-only"> Only show pending ({applicationsList.pending.length}) </Label>
 	</div>
 	{#if pendingOnly}
 		<AdminTable data={pendingFiltered} {columns} bind:searchQuery isManualPagination={false} />

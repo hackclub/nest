@@ -1,22 +1,22 @@
-import { eq, like, or, and, asc, desc, lte, count, isNotNull, sql } from 'drizzle-orm';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { and, asc, count, desc, eq, isNotNull, like, lte, or, sql } from 'drizzle-orm';
 import { db } from './db/index.ts';
 import {
-	containersTable,
-	domainsTable,
-	projectsTable,
 	applicationsTable,
 	certificatesTable,
-	settingsTable,
+	containersTable,
+	domainsTable,
 	invitesTable,
+	projectsTable,
+	settingsTable,
 	user
 } from './db/schema.ts';
-import { exec } from 'child_process';
 import * as env from './env.ts';
-import { promisify } from 'util';
 
 // A lot of this file has been lazily converted to typescript, please don't expect quality
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 const ADMIN_EMAILS = (env.ADMIN_EMAILS || '')
 	.split(',')
@@ -64,6 +64,17 @@ function intToIP(n: number) {
 	return [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff].join('.');
 }
 
+async function respondsToPing(ip: string) {
+	try {
+		await execFileAsync('ping', ['-c', '1', '-W', '1', ip]);
+		return true;
+	} catch (err) {
+		// Only exit code 1 means "no reply", anything else means ping itself is broken or missing
+		if ((err as { code?: unknown }).code === 1) return false;
+		throw new Error(`Could not check whether ${ip} is in use`, { cause: err });
+	}
+}
+
 export async function allocateIP(cidr: string, gateway: string) {
 	const { network, broadcast, prefix } = parseCIDR(cidr);
 	const startHost = network + 2;
@@ -79,16 +90,12 @@ export async function allocateIP(cidr: string, gateway: string) {
 		const candidate = intToIP(i >>> 0);
 		if (RESERVED_IPS.has(candidate)) continue;
 
-		if (!usedIPs.has(candidate)) {
-			try {
-				await execAsync(`ping -c 1 -W 1 ${candidate}`);
-			} catch {
-				return {
-					ip: candidate,
-					prefix,
-					gateway: gateway || intToIP(network + 1)
-				};
-			}
+		if (!usedIPs.has(candidate) && !(await respondsToPing(candidate))) {
+			return {
+				ip: candidate,
+				prefix,
+				gateway: gateway || intToIP(network + 1)
+			};
 		}
 	}
 	throw new Error('No available IPs in CIDR range');

@@ -1,7 +1,8 @@
-import { createColumnHelper, renderComponent, renderSnippet } from '@tanstack/svelte-table';
+import { createColumnHelper, renderComponent } from '@tanstack/svelte-table';
+import type { RouterOutput } from '#lib/trpc.js';
 import type { DataTableFeatures } from './admin-table-features.js';
-import ApplicationsTableActions, { reasonSnippet } from './applications-table-actions.svelte';
-import { type RouterOutput } from '#lib/trpc.js';
+import ApplicationsTableActions from './applications-table-actions.svelte';
+import ReasonSnippet from './reason-snippet.svelte';
 
 const columnHelper = createColumnHelper<
 	DataTableFeatures,
@@ -18,7 +19,7 @@ export const columns = columnHelper.columns([
 	}),
 	columnHelper.accessor('reason', {
 		cell: ({ row }) => {
-			return renderSnippet(reasonSnippet, {
+			return renderComponent(ReasonSnippet, {
 				reason: row.original.reason
 			});
 		},

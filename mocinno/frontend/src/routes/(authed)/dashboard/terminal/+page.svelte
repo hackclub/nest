@@ -1,12 +1,12 @@
 <script lang="ts">
-	import Head from '#lib/components/head.svelte';
-	import { onMount } from 'svelte';
-	import { Xterm, XtermAddon } from '@battlefieldduck/xterm-svelte';
 	import type {
-		ITerminalOptions,
 		ITerminalInitOnlyOptions,
+		ITerminalOptions,
 		Terminal
 	} from '@battlefieldduck/xterm-svelte';
+	import { Xterm, XtermAddon } from '@battlefieldduck/xterm-svelte';
+	import { onMount } from 'svelte';
+	import Head from '#lib/components/head.svelte';
 
 	import type { PageProps } from './$types';
 

@@ -2,15 +2,16 @@ import * as env from './env';
 import { route } from './middleware';
 
 import '@/proxy/index.ts';
-import { mount } from 'hono/mount';
+import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
 import { websocket } from '@hono/bun';
+import { DPOP_SIGNING_ALGORITHMS } from 'better-auth/oauth2';
 import { logger } from 'hono/logger';
+import { mount } from 'hono/mount';
+import { appOriginForRequest, auth } from '@/modules/auth';
+import { serverClient } from '@/modules/auth/client';
+import { mcpPerms, perms } from '@/modules/auth/permissions';
 import { syncAllContainerNetworks } from '@/network';
 import { scheduleSatelliteSync } from '@/satellite-sync';
-import { serverClient } from '@/modules/auth/client';
-import { appOriginForRequest, auth } from '@/modules/auth';
-import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
-import { DPOP_SIGNING_ALGORITHMS } from 'better-auth/oauth2';
 
 const app = route.createApp();
 
@@ -30,6 +31,20 @@ if (env.NEST_ROLE === 'main') {
 			await serverClient.getProtectedResourceMetadata({
 				resource: `${origin}/api/mcp`,
 				authorization_servers: [`${origin}/api/auth`],
+				scopes_supported: mcpPerms,
+				bearer_methods_supported: ['header'],
+				dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS]
+			})
+		);
+	});
+	app.get('/.well-known/oauth-protected-resource/api/public', async (c) => {
+		const origin = appOriginForRequest(c.req.raw);
+		if (!origin) return c.notFound();
+		return c.json(
+			await serverClient.getProtectedResourceMetadata({
+				resource: `${origin}/api/public`,
+				authorization_servers: [`${origin}/api/auth`],
+				scopes_supported: [...perms.options],
 				bearer_methods_supported: ['header'],
 				dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS]
 			})
@@ -42,7 +57,9 @@ if (env.NEST_ROLE === 'main') {
 	scheduleSatelliteSync();
 	Bun.cron('*/5 * * * *', scheduleSatelliteSync);
 } else {
-	app.route('/api/internal', (await import('@/routes/internal')).default);
+	// Not @/routes, it needs better-auth, which only main is configured for
+	const { serveRouter } = await import('@/modules/orpc/handler');
+	app.use('/api/*', serveRouter((await import('@/routes/orpc/internal')).default));
 }
 
 process.on('uncaughtException', (error) => {

@@ -1,12 +1,19 @@
 import type { AppRouter } from '@mocinno/backend/trpc';
+import {
+	createTRPCClient,
+	httpBatchLink,
+	httpSubscriptionLink,
+	routerType,
+	splitLink
+} from '@trpc/client';
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
-import { createTRPCClient, httpBatchLink, httpSubscriptionLink, splitLink } from '@trpc/client';
 import superjson from 'superjson';
 
 export type RouterInput = inferRouterInputs<AppRouter>;
 export type RouterOutput = inferRouterOutputs<AppRouter>;
 
-const trpc = createTRPCClient<AppRouter>({
+const trpc = createTRPCClient({
+	router: routerType<AppRouter>(),
 	links: [
 		splitLink({
 			condition: (op) => op.type === 'subscription',

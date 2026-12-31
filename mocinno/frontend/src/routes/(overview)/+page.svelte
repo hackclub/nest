@@ -1,16 +1,14 @@
 <script lang="ts">
-	import Head from '#lib/components/head.svelte';
-	import NestLogo from '#lib/assets/nest.webp';
-	import CodeXml from '@lucide/svelte/icons/code-xml';
 	import Book from '@lucide/svelte/icons/book';
+	import CodeXml from '@lucide/svelte/icons/code-xml';
+	import NestLogo from '#lib/assets/nest.webp';
+	import { signInHref } from '#lib/auth.js';
 	import ButtonLink from '#lib/components/button-link.svelte';
-	import { page } from '$app/state';
-	import authClient from '#lib/auth.js';
-	import { type SystemInfo, getSystemInfo, getProjects } from './data.remote';
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import Head from '#lib/components/head.svelte';
 	import Info from '#lib/components/info.svelte';
 	import Showcase from '#lib/components/showcase.svelte';
+	import { page } from '$app/state';
+	import { getProjects, getSystemInfo } from './data.remote';
 
 	interface Node {
 		x: number;
@@ -21,8 +19,7 @@
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	let isExpanded = $state(false);
-	let sysInfo = $state<SystemInfo>(await getSystemInfo());
-	let loading = $state(false);
+	const sysInfo = await getSystemInfo();
 
 	$effect(() => {
 		if (!canvas) return;
@@ -140,19 +137,8 @@
 				class="flex justify-start gap-x-5 lg:max-tabletxx:w-full lg:max-tabletxx:flex-col lg:max-tabletxx:space-y-3"
 			>
 				<ButtonLink
-					onclick={() => {
-						if (data.user && !page.url.searchParams.get('invite')) {
-							goto(resolve('dashboard'));
-						} else {
-							authClient.signIn.social({
-								provider: 'hackclub',
-								callbackURL: '/dashboard',
-								additionalData: {
-									invite_code: page.url.searchParams.get('invite')
-								}
-							});
-						}
-					}}
+					href={signInHref(page.url.searchParams.get('invite'))}
+					data-sveltekit-reload
 					class="cursor-pointer bg-primary/90 px-2 text-sm text-primary-foreground hover:bg-primary"
 				>
 					<CodeXml class="text-xl" />
@@ -176,6 +162,7 @@
 		>
 			<div class={['gap-x-5 sm:flex']}>
 				<button
+					type="button"
 					class={[
 						'self-start font-medium sm:text-xl md:text-2xl 2xl:text-4xl',
 						!isExpanded && 'cursor-pointer'
@@ -188,7 +175,14 @@
 				</button>
 				{#if !isExpanded}
 					<div class="flex gap-x-3 self-start transition-all duration-300">
-						<svg width="126" height="29" viewBox="0 0 126 29" xmlns="http://www.w3.org/2000/svg">
+						<svg
+							role="img"
+							aria-label="arrow"
+							width="126"
+							height="29"
+							viewBox="0 0 126 29"
+							xmlns="http://www.w3.org/2000/svg"
+						>
 							<path
 								d="M0.248928 17.0342C-0.284508 18.0014 0.0671454 19.218 1.03437 19.7514L16.7962 28.4442C17.7634 28.9777 18.9799 28.626 19.5134 27.6588C20.0468 26.6916 19.6951 25.4751 18.7279 24.9416L4.71742 17.2146L12.4444 3.20416C12.9778 2.23694 12.6262 1.02041 11.659 0.486975C10.6917 -0.0464612 9.47521 0.305192 8.94178 1.27241L0.248928 17.0342ZM123.834 13.1143C108.229 18.6279 96.9277 20.3835 87.7797 20.2676C78.6338 20.1517 71.5179 18.168 64.1668 16C56.8214 13.8336 49.2124 11.4722 39.3961 10.8638C29.5658 10.2546 17.6186 11.4035 1.44485 16.0788L2.55563 19.9214C18.3819 15.3466 29.8641 14.2808 39.1487 14.8562C48.4474 15.4325 55.6388 17.6552 63.0353 19.8366C70.4263 22.0164 77.9938 24.144 87.729 24.2673C97.462 24.3906 109.239 22.5132 125.167 16.8858L123.834 13.1143Z"
 								class="text-foreground"
@@ -201,10 +195,9 @@
 			</div>
 			{#if isExpanded}
 				<pre
-					class="hidden text-xs whitespace-pre-wrap transition-all duration-300 sm:block xl:text-sm">
-{loading
-						? 'Loading system info...'
-						: `
+					class="hidden text-xs whitespace-pre-wrap transition-all duration-300 sm:block xl:text-sm"
+				>
+{`
  __________________    ${sysInfo.hostname}
 < Welcome to Nest! >   -----------
  ------------------    OS: ${sysInfo.os}
@@ -216,12 +209,12 @@
     /         /        Terminal: ${sysInfo.terminal}
  __/ (| | (  |         CPU: ${sysInfo.cpu}
 /__.-'|_|--|_|         Memory: ${sysInfo.memory}
-                       
+
 `}
           </pre>
 			{/if}
 		</div>
 	</section>
-	<Info stats={data.stats} />
-	<Showcase stats={data.stats} user={data.user} projects={await getProjects(true)} />
+	<Info stats={data.stats ?? null} />
+	<Showcase stats={data.stats ?? null} projects={await getProjects(true)} />
 </div>

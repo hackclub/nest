@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Head from '#lib/components/head.svelte';
-	import { Separator } from '#lib/components/ui/separator/index.js';
-	import ShippersHero from '#lib/components/shippers-hero.svelte';
 	import ActivityChart from '#lib/components/activity-chart.svelte';
-	import EngagementFunnel from '#lib/components/engagement-funnel.svelte';
 	import ApplicationsChart from '#lib/components/applications-chart.svelte';
+	import EngagementFunnel from '#lib/components/engagement-funnel.svelte';
+	import Head from '#lib/components/head.svelte';
+	import ShippersHero from '#lib/components/shippers-hero.svelte';
+	import { Separator } from '#lib/components/ui/separator/index.js';
 	import UnifiedBreakdownChart from '#lib/components/unified-breakdown-chart.svelte';
 	import UnifiedHistoryChart from '#lib/components/unified-history-chart.svelte';
 	import UnifiedLastShippedChart from '#lib/components/unified-last-shipped-chart.svelte';
@@ -47,9 +47,8 @@
 	<div>
 		<h2 class="text-2xl font-bold tracking-tight">Stats</h2>
 		<p class="mt-1 text-sm text-muted-foreground">
-			Ships last synced from Unified {ago(unified.lastSync)} · activity updated {ago(
-				engagement.generatedAt
-			)}
+			Ships last synced from Unified {ago(unified.lastSync)} · activity updated
+			{ago(engagement.generatedAt)}
 		</p>
 	</div>
 
@@ -57,8 +56,10 @@
 		<p class="rounded-md border border-border bg-muted p-4 text-sm text-muted-foreground">
 			{unified.backfill
 				? `The one-time Unified backfill ${unified.backfill}, but hasn't finished.`
-				: 'The one-time Unified backfill has not been run.'} Only projects approved in the last 90 days
-			are counted until it does (<code>bun run unified:backfill</code>).
+				: 'The one-time Unified backfill has not been run.'}
+			Only projects approved in the last 90 days are counted until it does (<code
+				>bun run unified:backfill</code
+			>).
 		</p>
 	{/if}
 

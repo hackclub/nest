@@ -6,12 +6,12 @@ import {
 	integer,
 	pgTable,
 	primaryKey,
-	text,
 	serial,
+	text,
 	timestamp
 } from 'drizzle-orm/pg-core';
 import { createSelectSchema } from 'drizzle-orm/zod';
-import { z } from 'zod';
+import type { z } from 'zod';
 import * as auth from './auth-schema';
 
 export const containersTable = pgTable('containers', {
@@ -265,7 +265,9 @@ export const containerPurgesTable = pgTable('container_purges', {
 });
 
 export const containerSelectSchema = createSelectSchema(containersTable);
+export const domainSelectSchema = createSelectSchema(domainsTable);
 
 export type Container = z.infer<typeof containerSelectSchema>;
+export type Domain = z.infer<typeof domainSelectSchema>;
 
 export * from './auth-schema';

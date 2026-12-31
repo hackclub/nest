@@ -1,13 +1,13 @@
 <script lang="ts">
+	import { getFlash } from 'sveltekit-flash-message';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import { refreshAll } from '$app/navigation';
-	import { getFlash } from 'sveltekit-flash-message';
-	import { page } from '$app/state';
 	import trpc from '#lib/trpc.js';
+	import { refreshAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import PurgeContainerDialog from './purge-container-dialog.svelte';
 
 	const flash = getFlash(page);
@@ -86,7 +86,9 @@
 	variant={suspended ? 'default' : 'destructive'}
 	disabled={suspendWorking}
 >
-	{#if suspendWorking}<Spinner />{/if}
+	{#if suspendWorking}
+		<Spinner />
+	{/if}
 	{suspended ? 'Unsuspend' : 'Suspend'}
 </Button>
 

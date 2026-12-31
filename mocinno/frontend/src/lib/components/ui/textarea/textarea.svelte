@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { cn, type WithElementRef, type WithoutChildren } from '#lib/utils.js';
 	import type { HTMLTextareaAttributes } from 'svelte/elements';
+	import { cn, type WithElementRef, type WithoutChildren } from '#lib/utils.js';
 
 	let {
 		ref = $bindable(null),
@@ -19,4 +19,5 @@
 		className
 	)}
 	bind:value
-	{...restProps}></textarea>
+	{...restProps}
+></textarea>

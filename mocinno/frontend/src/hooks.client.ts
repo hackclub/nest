@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/sveltekit';
-import { SENTRY_DSN, NODE_ENV } from '$app/env/public';
+import { NODE_ENV, SENTRY_DSN } from '$app/env/public';
 
 Sentry.init({
 	dsn: SENTRY_DSN,

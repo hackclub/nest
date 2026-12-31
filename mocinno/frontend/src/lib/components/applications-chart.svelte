@@ -68,7 +68,7 @@
 				</span>
 			</p>
 		</div>
-		<div class="inline-flex rounded-md border border-border p-0.5" role="group" aria-label="Range">
+		<div class="inline-flex rounded-md border border-border p-0.5">
 			{#each RANGES as r (r.key)}
 				<button
 					type="button"
@@ -155,9 +155,9 @@
 				<table class="w-full text-sm">
 					<thead class="sticky top-0 bg-background">
 						<tr class="border-b border-border text-left text-muted-foreground">
-							<th class="pb-2 font-medium"
-								>{range === '1y' ? 'Month' : range === '6m' ? 'Week' : 'Day'}</th
-							>
+							<th class="pb-2 font-medium">
+								{range === '1y' ? 'Month' : range === '6m' ? 'Week' : 'Day'}
+							</th>
 							{#each SERIES as s (s.key)}
 								<th class="pb-2 text-end font-medium">{s.label}</th>
 							{/each}

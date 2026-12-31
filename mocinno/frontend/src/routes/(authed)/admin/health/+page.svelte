@@ -23,7 +23,7 @@
 <div class="flex flex-1 flex-col gap-4">
 	<h2 class="text-2xl font-bold tracking-tight">Health</h2>
 	<p class="mt-1 text-muted-foreground">
-		Statistics for each node in the cluster.<br />Place to check if shit's fucked
+		Statistics for each node in the cluster.<br>Place to check if shit's fucked
 	</p>
 	<Separator class="my-4" />
 	{#if data.stats}

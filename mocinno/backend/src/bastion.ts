@@ -1,12 +1,12 @@
 import {
-	Server,
-	Client as SSHClient,
-	utils,
 	type ClientChannel,
 	type Connection,
 	type ParsedKey,
 	type PseudoTtyInfo,
+	Server,
 	type ServerChannel,
+	Client as SSHClient,
+	utils,
 	type WindowChangeInfo
 } from 'ssh2';
 import * as db from './db-helpers';
@@ -49,7 +49,7 @@ async function findContainerByUsername(username: string) {
 				`/nodes/${user.node}/lxc/${user.vmid}/interfaces`
 			);
 			const eth0 = ifaces.data?.find((i) => i.name === 'eth0');
-			ip = eth0?.['inet']?.split('/')[0] || null;
+			ip = eth0?.inet?.split('/')[0] || null;
 		} catch {
 			// Ignore
 		}
@@ -204,7 +204,7 @@ async function resolveContainer(
 						`/nodes/${container.node}/lxc/${container.vmid}/interfaces`
 					);
 					const eth0 = ifaces.data?.find((i) => i.name === 'eth0');
-					container.ip = eth0?.['inet']?.split('/')[0] ?? null;
+					container.ip = eth0?.inet?.split('/')[0] ?? null;
 				} catch {
 					// Ignore
 				}
@@ -332,7 +332,7 @@ const server = new Server({ hostKeys: [files.BASTION_HOST_PRIV_KEY] }, (client) 
 			const env: Record<string, string> = {};
 			let upstreamStream: ClientChannel | null = null;
 
-			session.on('auth-agent', (accept, reject) => {
+			session.on('auth-agent', (_accept, reject) => {
 				reject?.();
 			});
 
@@ -345,12 +345,12 @@ const server = new Server({ hostKeys: [files.BASTION_HOST_PRIV_KEY] }, (client) 
 				accept?.();
 			});
 
-			session.on('pty', (accept, reject, info) => {
+			session.on('pty', (accept, _reject, info) => {
 				pty = normalizePty(info);
 				accept();
 			});
 
-			session.on('window-change', (accept, reject, info) => {
+			session.on('window-change', (accept, _reject, info) => {
 				if (!pty) {
 					accept?.();
 					return;
@@ -364,7 +364,7 @@ const server = new Server({ hostKeys: [files.BASTION_HOST_PRIV_KEY] }, (client) 
 				accept?.();
 			});
 
-			session.on('signal', (accept, reject, info) => {
+			session.on('signal', (accept, _reject, info) => {
 				upstreamStream?.signal?.(info.name);
 				accept?.();
 			});
@@ -390,17 +390,17 @@ const server = new Server({ hostKeys: [files.BASTION_HOST_PRIV_KEY] }, (client) 
 				});
 			});
 
-			session.on('exec', async (accept, reject, info) => {
+			session.on('exec', async (accept, _reject, info) => {
 				const stream = accept();
 				const container = await resolveContainer(
 					containerPromise,
-					username!,
+					username || '',
 					client,
 					stream,
 					tracker
 				);
 				if (!container) return;
-				proxyToContainer(container.ip!, stream, client, {
+				proxyToContainer(container.ip || '', stream, client, {
 					command: info.command,
 					getPty: () => pty,
 					getEnv: () => env,
@@ -572,7 +572,7 @@ function pipeStreams(
 	clientStream: ServerChannel,
 	containerStream: ClientChannel,
 	upstreamConn: SSHClient,
-	client: Connection,
+	_client: Connection,
 	onStream: ((stream: ClientChannel) => void) | null = null
 ) {
 	onStream?.(containerStream);
@@ -610,7 +610,7 @@ function pipeStreams(
 	);
 }
 
-const port = parseInt(process.env.BASTION_PORT || '2222');
+const port = parseInt(process.env.BASTION_PORT || '2222', 10);
 server.listen(port, '::', () => {
 	console.log(`[bastion] SSH bastion listening on port ${port}`);
 });

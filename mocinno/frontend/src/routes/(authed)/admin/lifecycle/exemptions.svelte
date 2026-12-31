@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { getFlash } from 'sveltekit-flash-message';
-	import { page } from '$app/state';
+	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import trpc, { type RouterOutput } from '#lib/trpc.js';
+	import { page } from '$app/state';
 
 	type Exemption = RouterOutput['admin']['getLifecycleLists']['exemptions'][number];
 
@@ -70,7 +70,9 @@
 		<div class="flex gap-2">
 			<Input bind:value={note} placeholder="Note (optional)" />
 			<Button disabled={saving || !text.trim()} onclick={add}>
-				{#if saving}<Spinner />{/if}
+				{#if saving}
+					<Spinner />
+				{/if}
 				Exempt
 			</Button>
 		</div>

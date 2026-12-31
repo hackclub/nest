@@ -1,12 +1,11 @@
-import { route, authMiddleware } from '@/middleware';
-import { auth } from '@/modules/auth';
 import { trpcServer } from '@hono/trpc-server';
-
-import publicRoutes from './public';
-import internalRoutes from './internal';
+import { authMiddleware, route } from '@/middleware';
+import { auth } from '@/modules/auth';
+import { serveRouter } from '@/modules/orpc/handler';
 import mcpRoutes from './mcp';
+import router from './orpc';
+import publicRoutes from './public';
 import termRoutes from './term';
-
 import { appRouter } from './trpc';
 
 const app = route.createApp().basePath('/api');
@@ -39,17 +38,27 @@ app.use(
 	trpcServer({
 		endpoint: '/api/trpc',
 		router: appRouter,
-		createContext: (opts, c) => ({
-			session: c.get('sessionNew'),
-			user: c.get('user'),
-			headers: c.req.raw.headers
-		})
+		createContext: ({ resHeaders }, c) => {
+			for (const cookie of c.get('sessionCookies') ?? []) {
+				resHeaders.append('set-cookie', cookie);
+			}
+
+			return {
+				session: c.get('sessionNew'),
+				user: c.get('user'),
+				headers: c.req.raw.headers,
+				resHeaders,
+				url: c.req.url
+			};
+		}
 	})
 );
 
 app.route('/public', publicRoutes);
-app.route('/internal', internalRoutes);
 app.route('/mcp', mcpRoutes);
 app.route('/term', termRoutes);
+
+// Everything not defined above
+app.use('/*', serveRouter(router));
 
 export default app;

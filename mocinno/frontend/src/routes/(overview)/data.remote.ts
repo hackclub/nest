@@ -1,11 +1,11 @@
-import { query } from '$app/server';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
+import Airtable from 'airtable';
 
 import { z } from 'zod';
-import Airtable from 'airtable';
-import { AIRTABLE_BASE, AIRTABLE_API_KEY } from '$app/env/private';
+import { AIRTABLE_API_KEY, AIRTABLE_BASE } from '$app/env/private';
+import { query } from '$app/server';
 
 export type Project = {
 	name: string;
@@ -184,8 +184,8 @@ function getGPUInfo(): string {
 function getMemoryInfo(): string {
 	try {
 		const meminfo = fs.readFileSync('/proc/meminfo', 'utf8');
-		const memTotal = parseInt(meminfo.match(/MemTotal:\s+(\d+)/)?.[1] || '0') * 1024;
-		const memAvailable = parseInt(meminfo.match(/MemAvailable:\s+(\d+)/)?.[1] || '0') * 1024;
+		const memTotal = parseInt(meminfo.match(/MemTotal:\s+(\d+)/)?.[1] || '0', 10) * 1024;
+		const memAvailable = parseInt(meminfo.match(/MemAvailable:\s+(\d+)/)?.[1] || '0', 10) * 1024;
 		const memUsed = memTotal - memAvailable;
 
 		const usedMiB = Math.round(memUsed / (1024 * 1024));
@@ -220,7 +220,12 @@ export const getProjects = query(
 	z.boolean().default(false),
 	async (featured: boolean): Promise<Project[]> => {
 		try {
-			const base = new Airtable({ apiKey: AIRTABLE_API_KEY }).base(AIRTABLE_BASE!);
+			if (!AIRTABLE_API_KEY || !AIRTABLE_BASE) {
+				console.error('Airtable API key or base ID is not set.');
+				return [];
+			}
+
+			const base = new Airtable({ apiKey: AIRTABLE_API_KEY }).base(AIRTABLE_BASE);
 
 			const projects = await base
 				.table('Showcase')

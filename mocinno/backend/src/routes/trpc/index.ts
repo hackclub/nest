@@ -1,11 +1,10 @@
-import { publicProcedure, router } from '@/modules/trpc';
-import { authedProcedure } from '@/modules/trpc';
 import * as dbHelpers from '@/db-helpers';
-
-import userRouter from './user';
+import { authedProcedure, router } from '@/modules/trpc';
 import adminRouter from './admin';
 import applicationRouter from './application';
-import { nodeStats } from '../public';
+import authRouter from './auth';
+import publicRouter from './public';
+import userRouter from './user';
 
 export const appRouter = router({
 	isAdmin: authedProcedure.query(async ({ ctx }) => {
@@ -20,16 +19,11 @@ export const appRouter = router({
 	isSuperadmin: authedProcedure.query(async ({ ctx }) => {
 		return dbHelpers.isSuperadmin(ctx.user.email);
 	}),
+	auth: authRouter,
 	user: userRouter,
 	admin: adminRouter,
 	application: applicationRouter,
-	getStats: publicProcedure.query(async () => {
-		return {
-			success: !!nodeStats,
-			message: nodeStats ? 'Stats retrieved.' : 'Stats not available yet, please try again later.',
-			stats: nodeStats
-		};
-	})
+	public: publicRouter
 });
 
 export type AppRouter = typeof appRouter;

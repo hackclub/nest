@@ -2,9 +2,9 @@
 	import Head from '#lib/components/head.svelte';
 	import ProjectCard from '#lib/components/projectCard.svelte';
 	import { resolve } from '$app/paths';
-	import { getProjects, type Project } from '../data.remote';
+	import { getProjects } from '../data.remote';
 
-	let projects = $state<Project[]>(await getProjects());
+	const projects = await getProjects();
 
 	const categories = ['All', 'Websites', 'Bots', 'Game_Servers', 'Backends', 'Other'];
 
@@ -27,6 +27,7 @@
 		</div>
 		<div class="mb-4 flex flex-wrap gap-2">
 			<button
+				type="button"
 				onclick={() => (selectedCategory = 'All')}
 				class={`rounded px-3 py-1 text-sm transition-colors ${
 					selectedCategory === 'All'
@@ -55,6 +56,7 @@
 		<div class="flex flex-wrap gap-2">
 			{#each categories as category (category)}
 				<button
+					type="button"
 					onclick={() => (selectedCategory = category)}
 					class={`rounded px-3 py-1 text-sm transition-colors ${
 						selectedCategory === category

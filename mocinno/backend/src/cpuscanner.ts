@@ -49,7 +49,7 @@ async function notifySlack(vmid: number, username: string, avgCpu: number, cores
 }
 
 async function checkNode(node: string, vmidToName: Map<number, string>, liveVmids: Set<number>) {
-	let list;
+	let list: { data: NodeLXCIndex };
 	try {
 		list = await pveFetch<{ data: NodeLXCIndex }>(`/nodes/${node}/lxc`);
 	} catch (e) {

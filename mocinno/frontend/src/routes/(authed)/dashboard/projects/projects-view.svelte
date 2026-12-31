@@ -1,29 +1,29 @@
 <script lang="ts">
-	import * as Table from '#lib/components/ui/table/index.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
-	import * as Form from '#lib/components/ui/form/index.js';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import ConfirmDialog from '#lib/components/confirm-dialog.svelte';
 	import AlertCircleIcon from '@lucide/svelte/icons/alert-circle';
 	import CheckCircle2Icon from '@lucide/svelte/icons/check-circle-2';
-	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import TrashIcon from '@lucide/svelte/icons/trash';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { untrack } from 'svelte';
+	import { getFlash } from 'sveltekit-flash-message';
+	import { type Infer, type SuperValidated, superForm } from 'sveltekit-superforms';
+	import { zod4Client } from 'sveltekit-superforms/adapters';
+	import ConfirmDialog from '#lib/components/confirm-dialog.svelte';
+	import * as Alert from '#lib/components/ui/alert/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Form from '#lib/components/ui/form/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import * as Table from '#lib/components/ui/table/index.js';
 	import type { RouterOutput } from '#lib/trpc.js';
 	import trpc from '#lib/trpc.js';
 	import { refreshAll } from '$app/navigation';
-	import { getFlash } from 'sveltekit-flash-message';
 	import { page } from '$app/state';
-	import { formSchema, type FormSchema } from './schema';
-	import { type SuperValidated, type Infer, superForm } from 'sveltekit-superforms';
-	import { zod4Client } from 'sveltekit-superforms/adapters';
-	import { untrack } from 'svelte';
+	import { type FormSchema, formSchema } from './schema';
 
 	const flash = getFlash(page);
 
@@ -66,7 +66,8 @@
 			const fieldErrors: Record<string, string[]> = {};
 			for (const issue of parsed.error.issues) {
 				const key = String(issue.path[0]);
-				(fieldErrors[key] ??= []).push(issue.message);
+				fieldErrors[key] ??= [];
+				fieldErrors[key].push(issue.message);
 			}
 			editErrors = fieldErrors;
 			return;
@@ -187,7 +188,8 @@
 			<Card.Content>
 				{#if $errors._errors || $message}
 					<Alert.Root variant={$errors._errors ? 'destructive' : 'default'} class="mb-4">
-						{#if $errors._errors}<AlertCircleIcon />
+						{#if $errors._errors}
+							<AlertCircleIcon />
 						{:else}
 							<CheckCircle2Icon />
 						{/if}
@@ -250,8 +252,10 @@
 			<Card.Footer class="flex w-full flex-col items-center gap-2 md:flex-row">
 				<span>All three fields are required, and must match what you ship for a YSWS exactly.</span>
 				<Form.Button class="w-full sm:ms-auto sm:w-auto" disabled={$submitting}>
-					{#if $submitting}<Spinner />
-					{/if} Add Project
+					{#if $submitting}
+						<Spinner />
+					{/if}
+					Add Project
 				</Form.Button>
 			</Card.Footer>
 		</form>
@@ -293,7 +297,10 @@
 			<Dialog.Footer class="mt-4">
 				<Button type="button" variant="outline" onclick={() => (editOpen = false)}>Cancel</Button>
 				<Button type="submit" disabled={saving}>
-					{#if saving}<Spinner />{/if} Save changes
+					{#if saving}
+						<Spinner />
+					{/if}
+					Save changes
 				</Button>
 			</Dialog.Footer>
 		</form>

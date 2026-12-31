@@ -69,8 +69,8 @@ export const RejectedEmail = ({ username, reason }: RejectedEmailProps) => (
 									{reason}
 								</Text>
 								<Text className="font-16 text-fg-2 mx-auto mb-8 max-w-95 text-center font-sans">
-									If you have questions, please ask in #nest-help in Slack. You may submit
-									a new application after addressing the reason above.
+									If you have questions, please ask in #nest-help in Slack. You may submit a new
+									application after addressing the reason above.
 								</Text>
 							</Section>
 						</Section>

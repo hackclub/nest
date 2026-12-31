@@ -1,25 +1,27 @@
-import { betterAuth } from 'better-auth/minimal';
-import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
-import { bearer, genericOAuth, jwt } from 'better-auth/plugins';
+import { apiKey } from '@better-auth/api-key';
 import { cimd } from '@better-auth/cimd';
-import { oauthProvider, type OAuthOptions, type Scope } from '@better-auth/oauth-provider';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
-import { createAuthMiddleware } from 'better-auth/api';
-import { db, schema } from '@/db';
-import { eq } from 'drizzle-orm';
-import { getOAuthState } from 'better-auth/api';
+import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
+import { type OAuthOptions, oauthProvider, type Scope } from '@better-auth/oauth-provider';
 import type { BetterAuthPlugin } from 'better-auth';
+import { createAuthMiddleware, getOAuthState } from 'better-auth/api';
+import { betterAuth } from 'better-auth/minimal';
+import { genericOAuth, jwt } from 'better-auth/plugins';
+import { eq } from 'drizzle-orm';
+import { db, schema } from '@/db';
 
 import {
-	ENCRYPTION_KEY,
 	APP_DOMAIN,
 	APP_SECURE,
+	ENCRYPTION_KEY,
 	OAUTH_CLIENT_ID,
 	OAUTH_CLIENT_SECRET
 } from '@/env';
 import { isContainerSuspended } from '@/pve-utils'; // if you need to regenerate auth schema you'll have to comment this out - Laura
-import { additionalUserFields } from './profile-policy';
 import { recordWebVisit } from '@/web-activity';
+import { noMcpRefreshTokens } from './mcp-refresh-tokens';
+import { oauthScopes } from './permissions';
+import { additionalUserFields } from './profile-policy';
 
 // better-auth 1.7 moved generic oauth callbacks to /callback/:id, keep the
 // /oauth2/callback/:id url that's registered with hca (see routes/index.ts)
@@ -61,7 +63,7 @@ export const appOrigins: string[] = appHosts.flatMap((host) => {
 	}
 });
 
-export function appOriginForRequest(req: Request): string | null {
+export function appOriginForRequest(req: Pick<Request, 'headers' | 'url'>): string | null {
 	const host = req.headers.get('host') ?? new URL(req.url).host;
 	try {
 		const origin = new URL(`${appProtocol}://${host}`).origin;
@@ -74,9 +76,21 @@ export function appOriginForRequest(req: Request): string | null {
 export const oauthOptions: OAuthOptions<Scope[]> = {
 	loginPage: '/auth/login',
 	consentPage: '/auth/consent',
-	resources: appOrigins.map((origin) => `${origin}/api/mcp`),
+	resources: [
+		...appOrigins.map((origin) => `${origin}/api/mcp`),
+		...appOrigins.map((origin) => `${origin}/api/public`)
+	],
 	clientRegistrationDefaultResources: appOrigins.map((origin) => `${origin}/api/mcp`),
-	scopes: ['openid', 'profile', 'email', 'offline_access'],
+	clientRegistrationAllowedResources: [
+		...appOrigins.map((origin) => `${origin}/api/mcp`),
+		...appOrigins.map((origin) => `${origin}/api/public`)
+	],
+	scopes: [...oauthScopes.options],
+	advertisedMetadata: {
+		// Also limits what the claims parameter can request. Leaves out the profile and email claims,
+		// clients could get those without the scopes for them, or the consent page showing it
+		claims_supported: ['sub', 'iss', 'aud', 'exp', 'iat', 'sid', 'scope', 'azp']
+	},
 	allowPublicClientPrelogin: true
 };
 
@@ -85,7 +99,9 @@ export const auth = betterAuth({
 	disabledPaths: ['/token'],
 	baseURL: {
 		allowedHosts: appHosts,
-		protocol: appProtocol
+		protocol: appProtocol,
+		// auth.api calls without headers (api key create, update and verify) throw without this
+		fallback: `${appProtocol}://${APP_DOMAIN || appHosts[0]}`
 	},
 	database: drizzleAdapter(db, {
 		provider: 'pg',
@@ -110,7 +126,18 @@ export const auth = betterAuth({
 		}
 	},
 	plugins: [
-		bearer(),
+		apiKey({
+			defaultPrefix: 'nest',
+			rateLimit: {
+				enabled: true,
+				maxRequests: 600
+			},
+			keyExpiration: {
+				defaultExpiresIn: null,
+				minExpiresIn: 7,
+				maxExpiresIn: 365
+			}
+		}),
 		genericOAuth({
 			config: [
 				{
@@ -130,6 +157,7 @@ export const auth = betterAuth({
 		}),
 		jwt({ disableSettingJwtHeader: true }),
 		oauthProvider(oauthOptions),
+		noMcpRefreshTokens(oauthOptions.scopes!),
 		cimd({
 			fetchClientMetadataResource,
 			metadataProfile: 'mcp-2026-07-28'
@@ -261,7 +289,7 @@ export const auth = betterAuth({
 
 					const reviewerApplications = await db.query.applicationsTable.findMany({
 						where: {
-							reviewed_by: ctx.context.newSession!.user.email
+							reviewed_by: ctx.context.newSession.user.email
 						}
 					});
 

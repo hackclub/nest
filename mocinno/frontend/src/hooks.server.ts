@@ -1,6 +1,6 @@
-import authServer from '#lib/server/auth.js';
-import { sequence, type Handle } from '@sveltejs/kit/hooks';
 import * as Sentry from '@sentry/sveltekit';
+import { type Handle, sequence } from '@sveltejs/kit/hooks';
+import trpc from '#lib/server/trpc.js';
 
 // Required for browser profiling: the JS Self-Profiling API needs this header
 const documentPolicyHandle: Handle = async ({ event, resolve }) => {
@@ -9,33 +9,32 @@ const documentPolicyHandle: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
+const themeHandle: Handle = async ({ event, resolve }) => {
+	return resolve(event, {
+		transformPageChunk: ({ html }) => html.replace('%theme%', event.locals.user?.theme || 'system')
+	});
+};
+
 export const handleAuth: Handle = async ({ event, resolve }) => {
+	event.locals.session = null;
+	event.locals.user = null;
+
 	try {
-		const session = await authServer.getSession();
+		const session = await trpc.auth.getSession.query();
 
-		if (session.error) {
-			console.error('Error fetching session:', session.error);
+		if (session) {
+			event.locals.session = session.session;
+			event.locals.user = session.user;
 		}
-
-		if (session.data) {
-			event.locals.session = session.data.session;
-			event.locals.user = session.data.user;
-		} else {
-			event.locals.session = null;
-			event.locals.user = null;
-		}
-
-		const response = await resolve(event);
-		return response;
 	} catch (err) {
-		console.error('Error in handle function:', err);
-		const response = await resolve(event);
-		return response;
+		console.error('Error fetching session:', err);
 	}
+
+	return resolve(event);
 };
 
 export const handleError = Sentry.handleErrorWithSentry();
 
 export const sentryHandle = Sentry.sentryHandle();
 
-export const handle = sequence(sentryHandle, documentPolicyHandle, handleAuth);
+export const handle = sequence(sentryHandle, documentPolicyHandle, handleAuth, themeHandle);

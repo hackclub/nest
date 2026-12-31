@@ -1,6 +1,6 @@
 import { createColumnHelper, renderComponent } from '@tanstack/svelte-table';
+import type { RouterOutput } from '#lib/trpc.js';
 import type { DataTableFeatures } from './admin-table-features.js';
-import { type RouterOutput } from '#lib/trpc.js';
 import InvitesTableActions from './invites-table-actions.svelte';
 
 const columnHelper = createColumnHelper<

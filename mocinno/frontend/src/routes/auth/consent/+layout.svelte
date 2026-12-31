@@ -21,7 +21,8 @@
 		<div class="flex w-full items-center justify-between">
 			<span>gimme ui ideas this is a placeholder</span>
 			<span class="hidden lg:block">
-				Photo taken at <a
+				Photo taken at
+				<a
 					class="text-primary underline transition-all hover:opacity-80"
 					href="https://midnight.hackclub.com"
 				>
@@ -35,6 +36,6 @@
 			src="https://photos.hackclub.com/share/sKl4NEZ_4szo/raw"
 			alt="Midnight 2026"
 			class="absolute inset-0 h-full w-full object-cover"
-		/>
+		>
 	</div>
 </div>

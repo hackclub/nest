@@ -1,23 +1,19 @@
 <script lang="ts">
-	import CodeXml from '@lucide/svelte/icons/code-xml';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
-	import type { RouterOutput } from '#lib/trpc.js';
+	import CodeXml from '@lucide/svelte/icons/code-xml';
+	import { signInHref } from '#lib/auth.js';
 	import ButtonLink from '#lib/components/button-link.svelte';
-	import { resolve } from '$app/paths';
+	import type { RouterOutput } from '#lib/trpc.js';
 	import { page } from '$app/state';
-	import authClient from '#lib/auth.js';
-	import { goto } from '$app/navigation';
 	import type { Project } from '../../routes/(overview)/data.remote';
 	import ProjectCard from './projectCard.svelte';
 
 	let {
 		stats,
-		projects,
-		user
+		projects
 	}: {
-		stats: RouterOutput['getStats'] | null;
+		stats: RouterOutput['public']['getStats'] | null;
 		projects: Project[];
-		user: typeof authClient.$Infer.Session.user | null;
 	} = $props();
 </script>
 
@@ -25,7 +21,7 @@
 	class="font-dm-monolg:px-16 flex flex-col items-center gap-y-4 px-4 py-8 lg:py-12 2xl:px-32 2xl:py-16"
 >
 	<h2 class="px-2 text-center text-3xl font-medium sm:text-3xl md:text-4xl 2xl:text-5xl">
-		Join the <span class="text-primary">{stats?.stats?.users} other teens</span>
+		Join the <span class="text-primary">{stats?.users} other teens</span>
 		using Nest
 	</h2>
 
@@ -46,19 +42,8 @@
 	{/if}
 	<div class="mt-8 flex flex-col items-center gap-4 sm:flex-row">
 		<ButtonLink
-			onclick={() => {
-				if (user && !page.url.searchParams.get('invite')) {
-					goto(resolve('dashboard'));
-				} else {
-					authClient.signIn.social({
-						provider: 'hackclub',
-						callbackURL: '/dashboard',
-						additionalData: {
-							invite_code: page.url.searchParams.get('invite')
-						}
-					});
-				}
-			}}
+			href={signInHref(page.url.searchParams.get('invite'))}
+			data-sveltekit-reload
 			class="cursor-pointer bg-primary text-primary-foreground"
 		>
 			Start your project <CodeXml class="ml-2" />

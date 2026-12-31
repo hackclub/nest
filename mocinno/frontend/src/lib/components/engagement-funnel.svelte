@@ -136,7 +136,9 @@
 				<li class="flex flex-col items-center gap-0.5 px-0.5" title={row.hint}>
 					<span class="text-xs leading-tight text-muted-foreground">{row.label}</span>
 					<strong class="text-sm tabular-nums">{row.value.toLocaleString()}</strong>
-					{#if i > 0 && row.key !== 'containerOwners' && !(row.key === 'eligible' && data.appliedWithoutSignup)}
+					{#if i > 0 &&
+						row.key !== 'containerOwners' &&
+						!(row.key === 'eligible' && data.appliedWithoutSignup)}
 						<span class="text-xs text-muted-foreground" title="Share of the previous stage">
 							{pct(row.step)}
 						</span>
@@ -151,17 +153,17 @@
 		{#if data.legacy > 0}
 			<p>
 				<strong>{data.approved.toLocaleString()}</strong> via application
-				<span class="text-muted-foreground"
-					>+ {data.legacy.toLocaleString()} with no application on record</span
-				>
+				<span class="text-muted-foreground">
+					+ {data.legacy.toLocaleString()} with no application on record
+				</span>
 			</p>
 		{/if}
 		<p>Applicants with a container <strong>{pct(ratio(data.approved, data.applied))}</strong></p>
 		<p>
 			Shipped <strong>{data.shipped.toLocaleString()}</strong>
-			<span class="text-muted-foreground"
-				>({pct(ratio(data.shipped, data.containerOwners))} of owners)</span
-			>
+			<span class="text-muted-foreground">
+				({pct(ratio(data.shipped, data.containerOwners))} of owners)
+			</span>
 		</p>
 	</div>
 </div>

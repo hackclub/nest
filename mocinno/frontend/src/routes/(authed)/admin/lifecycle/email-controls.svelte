@@ -1,16 +1,16 @@
 <script lang="ts" module>
 	// finishedAt of the last send the page has data for; undefined until the first status check
-	let lastFinishedAt: number | null | undefined = undefined;
+	let lastFinishedAt: number | null | undefined;
 </script>
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
-	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { getFlash } from 'sveltekit-flash-message';
-	import { page } from '$app/state';
+	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import trpc, { type RouterInput, type RouterOutput } from '#lib/trpc.js';
+	import { page } from '$app/state';
 
 	type Kind = RouterInput['admin']['sendLifecycleEmails']['kind'];
 
@@ -94,7 +94,7 @@
 
 	const start = async () => {
 		starting = true;
-		let result;
+		let result: RouterOutput['admin']['sendLifecycleEmails'];
 		try {
 			result = await trpc.admin.sendLifecycleEmails.mutate({ kind });
 		} catch (err) {
@@ -113,7 +113,9 @@
 </script>
 
 <Button variant="outline" disabled={testing} onclick={sendTest}>
-	{#if testing}<Spinner />{/if}
+	{#if testing}
+		<Spinner />
+	{/if}
 	Send test to me
 </Button>
 
@@ -131,9 +133,7 @@
 	<Dialog.Content class="sm:max-w-106.25">
 		<Dialog.Header class="mb-4">
 			<Dialog.Title>Send {label} email</Dialog.Title>
-			<Dialog.Description>
-				Are you sure you want to send the {label} email?
-			</Dialog.Description>
+			<Dialog.Description> Are you sure you want to send the {label} email? </Dialog.Description>
 		</Dialog.Header>
 
 		{#if ownJob}
@@ -141,7 +141,9 @@
 				<div class="flex justify-between text-sm">
 					<span>
 						Started by {ownJob.startedBy}
-						{#if ownJob.current}, sending to {ownJob.current}{/if}
+						{#if ownJob.current}
+							, sending to {ownJob.current}
+						{/if}
 					</span>
 					<span>{done}/{ownJob.total}</span>
 				</div>
@@ -150,7 +152,8 @@
 				</div>
 				{#if !ownJob.running}
 					<p class="text-sm text-muted-foreground">
-						Finished: {ownJob.sent} sent, {ownJob.failed.length} failed, {ownJob.skipped} already emailed
+						Finished: {ownJob.sent} sent, {ownJob.failed.length} failed, {ownJob.skipped} already
+						emailed
 					</p>
 				{/if}
 				{#if ownJob.failed.length > 0}
@@ -169,7 +172,9 @@
 					Cancel
 				</Dialog.Close>
 				<Button disabled={starting || pending === 0 || !!blocked || otherRunning} onclick={start}>
-					{#if starting}<Spinner />{/if}
+					{#if starting}
+						<Spinner />
+					{/if}
 					Send {pending.toLocaleString()} emails
 				</Button>
 			</Dialog.Footer>

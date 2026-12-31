@@ -45,7 +45,7 @@ export function toShipRows(records: AirbridgeRecord[]): ShipRow[] {
 	const rows: ShipRow[] = [];
 
 	for (const record of records) {
-		const rawEmail = record.fields?.['Email'];
+		const rawEmail = record.fields?.Email;
 		const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
 		if (!record.id || !email) continue;
 
