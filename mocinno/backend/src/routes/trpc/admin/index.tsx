@@ -190,7 +190,11 @@ const adminRouter = router({
 			const containers = await db.query.containersTable.findMany({
 				where: {
 					AND: [{ node: input.from }, { vmid: { isNotNull: true } }]
-				}
+				},
+				orderBy: {
+					vmid: 'desc'
+				},
+				limit: input.count
 			});
 
 			if (containers.length === 0) {
